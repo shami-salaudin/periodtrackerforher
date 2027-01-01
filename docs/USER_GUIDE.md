@@ -31,10 +31,11 @@ Everything you and your partner need for calm, private cycle tracking, daily car
 - **Voice & Video Calls:** Tap **Voice** or **Video** in Chat. Incoming calls play a looping melodic ringtone + vibration (Android) with **Silence ring**, **Answer / Decline**, plus mute, camera toggle, and flip camera controls. Callers hear a soft ringback tone.
 - **Global Reliability:** Free direct STUN calling works on most Wi-Fi and mobile networks; optional TURN relay credentials can be added in Vercel for strict carrier firewalls (status shown in Profile).
 
-## 05. Care Signals, Comfort Card & Partner Autopilot
-- **One-Tap Care Signals (Today):** Tap **Bad cramps**, **Need snacks**, **Need a hug**, **Call tonight**, or **Quiet rest** to trigger an instant banner, chime, and chat message. The receiver can tap **I’m on it ♡** to acknowledge right away.
-- **Partner Care Autopilot:** When the partner account signs in, Today surfaces phase-aware reminders (including an advance heads-up ~4 days before the next predicted period) with a quick **Send love pulse** button.
-- **Partner Comfort Card:** Save favorite warm drink, snack, comfort item, and short note — tap **Copy care note** to share without exposing private pain, BBT, or medical logs.
+## 05. Care Signals, Comfort Card & Partner Care Dashboard
+- **Dedicated Partner Care View:** When the supporting partner logs in, **Today** opens a Partner Care Dashboard with quick connect buttons (**Message**, **Video call**, **Voice**, **Love pulse**), her live cycle snapshot & next-period countdown, and a phase-by-phase action playbook.
+- **Priority Care Alerts:** Incoming care signals appear at the top with **Call now**, **Open chat**, and **I’m on it ♡** buttons, plus advance heads-up alerts when her next period is ~5 days away or pain is elevated.
+- **Send Instant Care & Sweet Notes:** Send one-tap partner signals (**Warm drink**, **Snacks ready**, **Sending hug**, **Call anytime**, **Rest easy**) or a quick sweet note straight from Today, check off the phase-tailored prep checklist, view her saved comfort favorites & next countdown, or switch to her full tracker view anytime.
+- **One-Tap Care Signals & Comfort Card (Tracker View):** Tap **Bad cramps**, **Need snacks**, **Need a hug**, **Call tonight**, or **Quiet rest**, and save favorite drinks, snacks, and comfort notes without exposing private medical logs.
 
 ## 06. Cycle-Synced Wellness & Guided Relief Mode
 - **Daily Wellness Card (Today):** Tailored South Indian and home-friendly food (rasam, ragi malt, tender coconut, dates, chamomile/tulsi tea, etc.), movement, sleep, and skin tips adapted to Menstrual, Follicular, Ovulatory, and Luteal phases.

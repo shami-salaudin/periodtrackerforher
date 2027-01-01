@@ -26,6 +26,7 @@ import {
   MailCheck,
   MessageCircleHeart,
   User as UserIcon,
+  Video,
 } from 'lucide-react';
 import { AnalyticsView } from './components/AnalyticsView';
 import { CalendarView } from './components/CalendarView';
@@ -931,6 +932,11 @@ function ThuliApp() {
     showToast('Marked as seen — thank you for caring!', 'success');
   };
 
+  const handleSendQuickNote = async (text: string) => {
+    await sendChatMessage(spaceId, user, myChatName, text, { kind: 'text' });
+    showToast(`Note sent to ${partnerChatLabel}.`, 'success');
+  };
+
   const navItems: { id: NavTab; label: string; icon: typeof Home }[] = [
     { id: 'today', label: t.navToday, icon: Home },
     { id: 'chat', label: t.navChat, icon: MessageCircleHeart },
@@ -961,14 +967,25 @@ function ThuliApp() {
             <span className="font-tamil text-sm text-[#B85D6E]">துளி</span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowMonthlyCheckup(true)}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#B85D6E] text-white text-sm font-medium hover:bg-[#964555] transition-colors min-h-[44px]"
-          >
-            <CalendarPlus className="w-4 h-4" />
-            <span>Monthly check-up</span>
-          </button>
+          {isOwner ? (
+            <button
+              type="button"
+              onClick={() => setActiveTab('chat')}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#B85D6E] text-white text-sm font-medium hover:bg-[#964555] transition-colors min-h-[44px]"
+            >
+              <MessageCircleHeart className="w-4 h-4" />
+              <span>Message {partnerChatLabel}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowMonthlyCheckup(true)}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#B85D6E] text-white text-sm font-medium hover:bg-[#964555] transition-colors min-h-[44px]"
+            >
+              <CalendarPlus className="w-4 h-4" />
+              <span>Monthly check-up</span>
+            </button>
+          )}
 
           <nav className="space-y-1">
             {navItems.map((item) => {
@@ -1002,13 +1019,15 @@ function ThuliApp() {
           <PWAInstallButton variant="compact" />
           <div className="space-y-1">
             <p className="text-xs font-medium text-[#2B2420] truncate">
-              {profile.displayName || APP_PARTNER_NAME}
+              {isOwner ? myChatName : profile.displayName || APP_PARTNER_NAME}
             </p>
             <p className="text-[11px] text-[#964555] font-display italic inline-flex items-center gap-1">
               <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E] shrink-0" />
               {profile.partnerName || APP_OWNER_NAME} &amp; {profile.displayName || APP_PARTNER_NAME} · <span className="font-tamil not-italic">அன்புடன்</span>
             </p>
-            <p className="text-[10px] text-[#6B5F56]">{t.ourPrivateSpace}</p>
+            <p className="text-[10px] text-[#6B5F56]">
+              {isOwner ? `Partner Care · ${partnerChatLabel}` : t.ourPrivateSpace}
+            </p>
           </div>
         </div>
       </aside>
@@ -1052,13 +1071,24 @@ function ThuliApp() {
             >
               <UserIcon className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => setShowMonthlyCheckup(true)}
-              className="px-3 py-1.5 rounded-lg bg-[#B85D6E] text-white text-xs font-medium whitespace-nowrap min-h-[36px]"
-            >
-              Check-up
-            </button>
+            {isOwner ? (
+              <button
+                type="button"
+                onClick={() => setOutgoingCallType('video')}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#B85D6E] text-white text-xs font-medium whitespace-nowrap min-h-[36px]"
+              >
+                <Video className="w-3.5 h-3.5" />
+                <span>Call</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowMonthlyCheckup(true)}
+                className="px-3 py-1.5 rounded-lg bg-[#B85D6E] text-white text-xs font-medium whitespace-nowrap min-h-[36px]"
+              >
+                Check-up
+              </button>
+            )}
           </div>
         </header>
 
@@ -1100,6 +1130,7 @@ function ThuliApp() {
               isOwner={isOwner}
               uid={uid}
               careSignals={careSignals}
+              countdowns={countdowns}
               dailyLogs={dailyLogs}
               medications={medications}
               reminders={reminders}
@@ -1111,6 +1142,8 @@ function ThuliApp() {
               onSendCareSignal={handleSendCareSignal}
               onAckCareSignal={handleAckCareSignal}
               onSendPulse={handleSendPulse}
+              onSendQuickNote={handleSendQuickNote}
+              onStartCall={(type) => setOutgoingCallType(type)}
               onToggleMedTaken={handleToggleMedTaken}
               onSaveComfort={handleSaveComfort}
               onOpenIntake={() => setShowIntakeModal(true)}

@@ -58,13 +58,13 @@ const MANUAL_SECTIONS: GuideSection[] = [
   },
   {
     id: 'care-autopilot',
-    title: '05. Care signals, Comfort Card & Partner Autopilot',
-    summary: 'Ask for support in one tap without needing to explain everything.',
+    title: '05. Care signals, Comfort Card & Partner Care Dashboard',
+    summary: 'Tailored screens for both partners so support feels effortless and immediate.',
     bullets: [
-      'One-tap Care Signals (Today): Tap Bad cramps, Need snacks, Need a hug, Call tonight, or Quiet rest to send both an instant banner on the other person’s Today screen and a message inside Chat.',
-      'Acknowledge care: Incoming care signals show an "I’m on it ♡" button so she knows you saw it right away.',
-      'Partner Care Autopilot: When the partner account logs in, Today highlights phase-aware reminders (including an advance heads-up when the next period is ~4 days away) with a quick "Send love pulse" button.',
-      'Partner Comfort Card: Save your favorite warm drink, snack, comfort item, and short note — tap "Copy care note" to copy a short message without exposing any private pain, BBT, or medical logs.',
+      'Dedicated Partner Care View: When the supporting partner logs in, Today opens a Partner Care Dashboard with a direct connect bar (Message, Video call, Voice, Love pulse), her current cycle phase & next-period countdown, and a phase-by-phase action playbook.',
+      'Priority Care Alerts: Incoming care signals from her appear at the top of the partner dashboard with one-tap "Call now", "Open chat", and "I’m on it ♡" buttons, plus an advance heads-up when her next period is ~5 days away or pain is elevated.',
+      'Send Instant Care & Sweet Notes: The partner can send one-tap support cards (Warm drink, Snacks ready, Sending hug, Call anytime, Rest easy) or type a quick sweet note directly from Today, check off a phase-tailored prep checklist, see her saved comfort favorites & next countdown, or switch to her full tracker view anytime.',
+      'One-tap Care Signals & Comfort Card (Tracker View): Tap Bad cramps, Need snacks, Need a hug, Call tonight, or Quiet rest on Today, and save favorite warm drinks, snacks, and comfort notes without exposing private medical logs.',
     ],
   },
   {

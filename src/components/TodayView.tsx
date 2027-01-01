@@ -6,11 +6,12 @@ import { APP_OWNER_NAME, APP_PARTNER_NAME } from '../lib/appConfig';
 import { getContextualTips, PHASE_CARE_GUIDES } from '../lib/careContent';
 import { downloadForecastIcs } from '../lib/exports';
 import { AppLang, STRINGS } from '../lib/i18n';
-import { CARE_SIGNAL_OPTIONS, CareSignal } from '../lib/memoryService';
+import { CARE_SIGNAL_OPTIONS, CareSignal, CountdownItem } from '../lib/memoryService';
 import { PHASE_WELLNESS_PLANS } from '../lib/wellnessGuide';
 import { DailyLog, MedicationItem, PHASE_META, ReminderItem, UserProfile } from '../types/health';
 import { ComfortCard } from './ComfortCard';
 import { CycleRing } from './CycleRing';
+import { PartnerCareView } from './PartnerCareView';
 
 interface TodayViewProps {
   profile: UserProfile;
@@ -19,6 +20,7 @@ interface TodayViewProps {
   isOwner: boolean;
   uid: string;
   careSignals: CareSignal[];
+  countdowns: CountdownItem[];
   dailyLogs: Record<string, DailyLog>;
   medications: MedicationItem[];
   reminders: ReminderItem[];
@@ -30,6 +32,8 @@ interface TodayViewProps {
   onSendCareSignal: (key: string, label: string) => Promise<void>;
   onAckCareSignal: (signalId: string) => Promise<void>;
   onSendPulse: () => Promise<void>;
+  onSendQuickNote: (text: string) => Promise<void>;
+  onStartCall: (type: 'video' | 'audio') => void;
   onToggleMedTaken: (dateKey: string, medId: string) => Promise<void>;
   onSaveComfort: (fields: Pick<UserProfile, 'partnerName' | 'comfortDrink' | 'comfortSnack' | 'comfortItem' | 'comfortNote'>) => Promise<void>;
   onOpenIntake: () => void;
@@ -43,6 +47,7 @@ export function TodayView({
   isOwner,
   uid,
   careSignals,
+  countdowns,
   dailyLogs,
   medications,
   reminders,
@@ -54,6 +59,8 @@ export function TodayView({
   onSendCareSignal,
   onAckCareSignal,
   onSendPulse,
+  onSendQuickNote,
+  onStartCall,
   onToggleMedTaken,
   onSaveComfort,
   onOpenIntake,
@@ -61,6 +68,7 @@ export function TodayView({
 }: TodayViewProps) {
   const t = STRINGS[lang];
   const [careImgFailed, setCareImgFailed] = useState(false);
+  const [showTrackerAsPartner, setShowTrackerAsPartner] = useState(false);
 
   const selectedLog = dailyLogs[selectedDateKey];
   const todayKey = snapshot.todayKey;
@@ -99,8 +107,45 @@ export function TodayView({
 
   const hasCycleAnchor = Boolean(snapshot.currentCycleStart);
 
+  if (isOwner && !showTrackerAsPartner) {
+    return (
+      <PartnerCareView
+        myName={profile.partnerName || APP_OWNER_NAME}
+        partnerName={profile.displayName || APP_PARTNER_NAME}
+        profile={profile}
+        snapshot={snapshot}
+        todayLog={dailyLogs[todayKey]}
+        careSignals={careSignals}
+        countdowns={countdowns}
+        uid={uid}
+        onAckCareSignal={onAckCareSignal}
+        onSendSupportSignal={onSendCareSignal}
+        onSendPulse={onSendPulse}
+        onSendQuickNote={onSendQuickNote}
+        onStartCall={onStartCall}
+        onOpenMonthlyCheckup={onOpenMonthlyCheckup}
+        onSwitchToHerView={() => setShowTrackerAsPartner(true)}
+        onNavigateTab={onNavigateTab}
+      />
+    );
+  }
+
   return (
     <div className="space-y-8 animate-fade-in">
+      {isOwner && showTrackerAsPartner && (
+        <div className="px-4 py-2.5 rounded-xl bg-[#EAF1EC] border border-[#C9D9CF] flex items-center justify-between gap-3">
+          <p className="text-xs text-[#2F4A3A]">
+            Viewing {profile.displayName || APP_PARTNER_NAME}&apos;s full tracking screen.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowTrackerAsPartner(false)}
+            className="text-xs font-medium text-[#2F4A3A] underline underline-offset-4 whitespace-nowrap"
+          >
+            Back to Partner Care view
+          </button>
+        </div>
+      )}
       {/* Greeting + Primary Monthly Check-Up CTA */}
       <section className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">

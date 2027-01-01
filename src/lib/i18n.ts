@@ -106,7 +106,7 @@ export const STRINGS: Record<
     monthlyCheckup: 'மாதாந்திர பதிவு',
     optionalDailyLog: 'இன்றைய பதிவு',
     editDay: 'நாளை திருத்து',
-    loveTagline: 'என் அன்புடன், ஷமீம்',
+    loveTagline: 'உன் துணையாக, அன்புடன்',
     ourPrivateSpace: 'நமது இருவரின் தனிப்பட்ட இடம்',
     thinkingOfYou: 'உன்னை நினைக்கிறேன்',
     reliefMode: 'ஆசுவாச நேரம்',

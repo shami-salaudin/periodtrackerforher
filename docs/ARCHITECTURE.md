@@ -38,7 +38,8 @@ Thuli is a **zero-backend React + TypeScript SPA** backed directly by **Firebase
 │   └── ARCHITECTURE.md             # This file
 ├── src/
 │   ├── components/                 # Modular views, modals, overlays
-│   │   ├── TodayView.tsx           # Phase overview, Care Signals, Autopilot, Wellness
+│   │   ├── TodayView.tsx           # Phase overview, Care Signals, Wellness
+│   │   ├── PartnerCareView.tsx     # Dedicated Partner Care Dashboard (when owner signs in)
 │   │   ├── CalendarView.tsx        # Color-coded cycle calendar + .ics export
 │   │   ├── MonthlyCheckupModal.tsx # 4-step once-a-month check-up wizard
 │   │   ├── DailyLogSheet.tsx       # Optional per-day granular log
