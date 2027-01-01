@@ -40,8 +40,8 @@ I wanted something completely different for the person I love — a quiet, warm,
 
 - **Works even if she only opens it once a month** (zero broken streaks, zero guilt).
 - **Keeps her data locked strictly between two verified accounts** — no third-party ads, no external tracking, no public sign-ups.
-- **Helps me show up better as a partner** — with gentle phase-aware heads-ups, one-tap care signals (*“Bad cramps”*, *“Need snacks”*, *“Need a hug”*), and a privacy-safe Comfort Card.
-- **Gives us our own private little corner of the internet** — real-time chat, voice notes, view-once photos, WebRTC voice & video calls, and a shared Memory Vault & countdown timeline.
+- **Helps me show up better as a partner** — with a dedicated Partner Care dashboard, automatic Period Care-Kit Prep 5 days early, one-tap Care Signals & *“Order From Me”* care coupons, Partner Calm Voice for Relief Mode, and a privacy-safe Comfort Card.
+- **Gives us our own private little corner of the internet** — real-time chat, voice notes, view-once photos, WebRTC voice & video calls, a 1.2s Hold-to-Send Heartbeat, Daily Love Jar, Open-When Time Capsules, Shared Bucket List, and a Memory Vault & countdown timeline.
 - **Runs 100% free** on the Firebase Spark tier and Vercel hobby plan.
 
 Because every couple deserves a space like this, **Thuli** is **free and source-available for personal use** — any boyfriend, girlfriend, husband, or wife can fork it, plug in their own names via environment variables, and gift a private copy to their partner. *(Commercial reuse or paid resale requires permission — see [License &amp; Connect](#-license--connect-with-the-creator).)*
@@ -199,7 +199,6 @@ For full schema details, directory layout, WebRTC handshake sequence diagrams, o
 
 | Document | Purpose |
 | :--- | :--- |
-| [`docs/index.html`](docs/index.html) | Static **GitHub Pages** project website (auto-deployed via `.github/workflows/pages.yml`) |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Complete 12-section partner handbook + 18-term plain-English glossary |
 | [`docs/SETUP.md`](docs/SETUP.md) | Step-by-step local setup &amp; how to personalize Thuli for your partner |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Free deployment to Vercel + Firebase + optional TURN relay + mobile PWA install |
@@ -207,8 +206,6 @@ For full schema details, directory layout, WebRTC handshake sequence diagrams, o
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to propose features, report bugs, and submit pull requests |
 | [`SECURITY.md`](SECURITY.md) | Responsible disclosure &amp; pre-publish privacy checklist |
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Community guidelines (Contributor Covenant) |
-
-> **GitHub Pages:** In your repository **Settings → Pages**, set **Source** to **GitHub Actions** (or **Deploy from a branch → `/docs`**) to publish [`docs/index.html`](docs/index.html) as your project website automatically.
 
 ---
 

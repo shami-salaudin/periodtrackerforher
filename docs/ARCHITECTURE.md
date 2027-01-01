@@ -31,8 +31,7 @@ Thuli is a **zero-backend React + TypeScript SPA** backed directly by **Firebase
 │   ├── apple-touch-icon.png        # iOS home-screen icon
 │   └── sw-notifications.js         # Service Worker notificationclick routing
 ├── docs/
-│   ├── index.html                  # GitHub Pages project showcase website
-│   ├── thuli-banner.png            # GitHub README & Pages hero banner
+│   ├── thuli-banner.png            # GitHub README hero banner
 │   ├── USER_GUIDE.md               # Partner-friendly handbook
 │   ├── SETUP.md                    # Local setup & personalization guide
 │   ├── DEPLOYMENT.md               # Vercel + Firebase + TURN guide
