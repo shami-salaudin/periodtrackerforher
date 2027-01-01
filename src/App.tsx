@@ -23,10 +23,12 @@ import {
   Lock,
   LogOut,
   MailCheck,
+  MessageCircleHeart,
   User as UserIcon,
 } from 'lucide-react';
 import { AnalyticsView } from './components/AnalyticsView';
 import { CalendarView } from './components/CalendarView';
+import { ChatView } from './components/ChatView';
 import { CycleModal } from './components/CycleModal';
 import { DailyLogSheet } from './components/DailyLogSheet';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -39,7 +41,14 @@ import { ReportView } from './components/ReportView';
 import { SignInScreen } from './components/SignInScreen';
 import { Toast, ToastMessage } from './components/Toast';
 import { TodayView } from './components/TodayView';
+import { VideoCallOverlay } from './components/VideoCallOverlay';
 import { buildCycleSnapshot } from './lib/analytics';
+import {
+  CallSession,
+  ChatMessage,
+  subscribeActiveCall,
+  subscribeMessages,
+} from './lib/chatService';
 import { auth, testConnection } from './lib/firebase';
 import {
   clearLocalStore,
@@ -91,6 +100,9 @@ function ThuliApp() {
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
 
   const [pendingLocalImport, setPendingLocalImport] = useState<ThuliStore | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeCall, setActiveCall] = useState<CallSession | null>(null);
+  const [outgoingCallType, setOutgoingCallType] = useState<'video' | 'audio' | null>(null);
 
   const todayKey = format(new Date(), 'yyyy-MM-dd');
   const [activeTab, setActiveTab] = useState<NavTab>('today');
@@ -186,9 +198,37 @@ function ThuliApp() {
     };
   }, [authReady, user?.uid, user?.emailVerified, verifyTick]);
 
+  // Live 2-person chat & incoming call listeners
+  useEffect(() => {
+    if (!authReady || !user || !space) {
+      setMessages([]);
+      setActiveCall(null);
+      return;
+    }
+    const unsubMsgs = subscribeMessages(space.spaceId, setMessages, () => {
+      // Quietly handle listener errors during sign-out
+    });
+    const unsubCall = subscribeActiveCall(space.spaceId, setActiveCall, () => {
+      // Quietly handle listener errors during sign-out
+    });
+    return () => {
+      unsubMsgs();
+      unsubCall();
+    };
+  }, [authReady, user?.uid, space?.spaceId]);
+
   const snapshot = useMemo(
     () => buildCycleSnapshot(profile, cycles, todayKey),
     [profile, cycles, todayKey],
+  );
+
+  const activeUid = user?.uid || '';
+  const unreadCount = useMemo(
+    () =>
+      activeUid
+        ? messages.filter((m) => m.ownerId !== activeUid && !(m.readBy || []).includes(activeUid)).length
+        : 0,
+    [messages, activeUid],
   );
 
   const handleSignedIn = (justCreatedEmailAccount?: boolean) => {
@@ -662,8 +702,12 @@ function ThuliApp() {
     );
   }
 
+  const myChatName = isOwner ? profile.partnerName || 'Shamim' : profile.displayName || 'Nivedha';
+  const partnerChatLabel = isOwner ? profile.displayName || 'Nivedha' : profile.partnerName || 'Shamim';
+
   const navItems: { id: NavTab; label: string; icon: typeof Home }[] = [
     { id: 'today', label: 'Today', icon: Home },
+    { id: 'chat', label: 'Chat', icon: MessageCircleHeart },
     { id: 'calendar', label: 'Calendar', icon: CalendarDays },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'report', label: 'Report', icon: FileText },
@@ -674,10 +718,10 @@ function ThuliApp() {
 
   const mobileTabs: { id: NavTab; label: string; icon: typeof Home }[] = [
     { id: 'today', label: 'Today', icon: Home },
+    { id: 'chat', label: 'Chat', icon: MessageCircleHeart },
     { id: 'calendar', label: 'Calendar', icon: CalendarDays },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'reminders', label: 'Care', icon: Bell },
-    { id: 'guide', label: 'Guide', icon: BookOpen },
   ];
 
   return (
@@ -715,13 +759,18 @@ function ThuliApp() {
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span className="whitespace-nowrap">
-                    {item.label === 'Care'
+                  <span className="whitespace-nowrap flex-1 text-left">
+                    {item.label === 'Chat'
+                      ? 'Our Chat & Calls'
+                      : item.label === 'Care'
                       ? 'Reminders & Care'
                       : item.label === 'Guide'
                       ? 'User Guide'
                       : item.label}
                   </span>
+                  {item.id === 'chat' && unreadCount > 0 && activeTab !== 'chat' && (
+                    <span className="w-2 h-2 rounded-full bg-[#B85D6E] shrink-0" />
+                  )}
                 </button>
               );
             })}
@@ -749,6 +798,16 @@ function ThuliApp() {
             <span className="font-tamil text-xs text-[#B85D6E]">துளி</span>
           </div>
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('guide')}
+              aria-label="User guide"
+              className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                activeTab === 'guide' ? 'bg-[#F9EBEF] text-[#964555]' : 'text-[#6B5F56]'
+              }`}
+            >
+              <BookOpen className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={() => setActiveTab('report')}
@@ -824,6 +883,18 @@ function ThuliApp() {
               onSaveComfort={handleSaveComfort}
               onOpenIntake={() => setShowIntakeModal(true)}
               onNavigateTab={(t) => setActiveTab(t)}
+            />
+          )}
+
+          {activeTab === 'chat' && (
+            <ChatView
+              spaceId={spaceId}
+              user={user}
+              myName={myChatName}
+              partnerLabel={partnerChatLabel}
+              messages={messages}
+              activeCall={activeCall}
+              onStartCall={(type) => setOutgoingCallType(type)}
             />
           )}
 
@@ -907,11 +978,14 @@ function ThuliApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center justify-center h-full min-h-[44px] transition-colors ${
+                className={`relative flex flex-col items-center justify-center h-full min-h-[44px] transition-colors ${
                   active ? 'text-[#B85D6E]' : 'text-[#6B5F56]'
                 }`}
               >
                 <Icon className="w-5 h-5" />
+                {item.id === 'chat' && unreadCount > 0 && activeTab !== 'chat' && (
+                  <span className="absolute top-2.5 right-1/4 w-2 h-2 rounded-full bg-[#B85D6E]" />
+                )}
                 <span className="text-[10px] font-medium mt-1 whitespace-nowrap">{item.label}</span>
               </button>
             );
@@ -966,6 +1040,16 @@ function ThuliApp() {
           onClose={() => setCycleModalState({ open: false })}
         />
       )}
+
+      <VideoCallOverlay
+        spaceId={spaceId}
+        user={user}
+        myName={myChatName}
+        partnerLabel={partnerChatLabel}
+        activeCall={activeCall}
+        outgoingType={outgoingCallType}
+        onClose={() => setOutgoingCallType(null)}
+      />
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>

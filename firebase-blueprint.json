@@ -180,6 +180,53 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "title", "category", "trigger", "timeOfDay", "enabled", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Private 2-person message inside the shared Thuli space.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderEmail": { "type": "string", "maxLength": 120 },
+        "senderName": { "type": "string", "maxLength": 60 },
+        "text": { "type": "string", "maxLength": 1200 },
+        "readBy": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "ownerId", "senderEmail", "senderName", "text", "createdAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "WebRTC video/audio call signaling document scoped to the 2-person space.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "callerEmail": { "type": "string", "maxLength": 120 },
+        "callerName": { "type": "string", "maxLength": 60 },
+        "callType": { "type": "string", "enum": ["video", "audio"] },
+        "status": { "type": "string", "enum": ["ringing", "connected", "ended", "declined"] },
+        "offer": { "type": "object" },
+        "answer": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "ownerId", "callerEmail", "callerName", "callType", "status", "createdAt", "updatedAt"]
+    },
+    "IceCandidate": {
+      "title": "IceCandidate",
+      "description": "Individual WebRTC ICE candidate for peer-to-peer connection setup.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidate": { "type": "string", "maxLength": 1000 },
+        "sdpMid": { "type": "string", "maxLength": 32 },
+        "sdpMLineIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "ownerId", "candidate", "createdAt"]
     }
   },
   "firestore": {
@@ -206,6 +253,22 @@
     "/spaces/{spaceId}/reminders/{reminderId}": {
       "schema": { "$ref": "#/entities/ReminderItem" },
       "description": "Custom reminders inside the private 2-person space."
+    },
+    "/spaces/{spaceId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Private 2-person real-time chat messages strictly locked to space members."
+    },
+    "/spaces/{spaceId}/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "Active WebRTC video/audio call signaling document locked to space members."
+    },
+    "/spaces/{spaceId}/calls/{callId}/callerCandidates/{candId}": {
+      "schema": { "$ref": "#/entities/IceCandidate" },
+      "description": "Caller WebRTC ICE candidates."
+    },
+    "/spaces/{spaceId}/calls/{callId}/calleeCandidates/{candId}": {
+      "schema": { "$ref": "#/entities/IceCandidate" },
+      "description": "Callee WebRTC ICE candidates."
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },

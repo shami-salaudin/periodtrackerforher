@@ -343,6 +343,72 @@ service cloud.firestore {
         isValidReminderFields(data);
     }
 
+    function isValidChatMessage(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.senderEmail is string &&
+        data.senderEmail.size() >= 3 &&
+        data.senderEmail.size() <= 120 &&
+        data.senderName is string &&
+        data.senderName.size() >= 1 &&
+        data.senderName.size() <= 60 &&
+        data.text is string &&
+        data.text.size() >= 1 &&
+        data.text.size() <= 1200 &&
+        isOptionalStringList(data, 'readBy', 2) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSdpMap(val, expectedType) {
+      return val is map &&
+        val.keys().hasAll(['type', 'sdp']) &&
+        val.keys().hasOnly(['type', 'sdp']) &&
+        val.type == expectedType &&
+        val.sdp is string &&
+        val.sdp.size() >= 1 &&
+        val.sdp.size() <= 25000;
+    }
+
+    function isValidCallSession(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.callerEmail is string &&
+        data.callerEmail.size() >= 3 &&
+        data.callerEmail.size() <= 120 &&
+        data.callerName is string &&
+        data.callerName.size() >= 1 &&
+        data.callerName.size() <= 60 &&
+        data.callType in ['video', 'audio'] &&
+        data.status in ['ringing', 'connected', 'ended', 'declined'] &&
+        (!('offer' in data) || isValidSdpMap(data.offer, 'offer')) &&
+        (!('answer' in data) || isValidSdpMap(data.answer, 'answer')) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidIceCandidate(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.candidate is string &&
+        data.candidate.size() >= 1 &&
+        data.candidate.size() <= 1000 &&
+        isOptionalStr(data, 'sdpMid', 32) &&
+        isOptionalNum(data, 'sdpMLineIndex', 0, 20) &&
+        data.createdAt is timestamp;
+    }
+
     // ---------------------------------------------------------
     // Private 2-Person Shared Space (Owner + Single Invited Partner)
     // ---------------------------------------------------------
@@ -599,6 +665,113 @@ service cloud.firestore {
           ]);
 
         allow delete: if isValidId(spaceId) && isValidId(reminderId) && isSpaceMember(spaceId);
+      }
+
+      // Subcollection: Private 2-Person Messages
+      match /messages/{messageId} {
+        allow get: if isValidId(spaceId) && isValidId(messageId) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'senderEmail', 'senderName', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['spaceId', 'ownerId', 'senderEmail', 'senderName', 'text', 'readBy', 'createdAt']) &&
+          isValidChatMessage(incoming(), spaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().senderEmail == authEmail() &&
+          incoming().createdAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), spaceId) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().senderEmail == existing().senderEmail &&
+          incoming().senderName == existing().senderName &&
+          incoming().text == existing().text &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['readBy']);
+
+        allow delete: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(messageId) &&
+          isSpaceMember(spaceId) && (
+            existing().ownerId == request.auth.uid || isSpaceOwner(spaceId)
+          );
+      }
+
+      // Subcollection: WebRTC Call Signaling ('active')
+      match /calls/{callId} {
+        allow get: if isValidId(spaceId) && isValidId(callId) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(callId) &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'callerEmail', 'callerName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['spaceId', 'ownerId', 'callerEmail', 'callerName', 'callType', 'status', 'offer', 'answer', 'createdAt', 'updatedAt']) &&
+          isValidCallSession(incoming(), spaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().callerEmail == authEmail() &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(callId) &&
+          isValidCallSession(incoming(), spaceId) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().callerEmail == existing().callerEmail &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'offer', 'answer', 'updatedAt']);
+
+        allow delete: if isValidId(spaceId) && isValidId(callId) && isSpaceMember(spaceId);
+
+        match /callerCandidates/{candId} {
+          allow get: if isValidId(spaceId) && isValidId(callId) && isValidId(candId) && isSpaceMember(spaceId);
+          allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+          allow create: if isVerified() &&
+            isValidId(spaceId) &&
+            isValidId(callId) &&
+            isValidId(candId) &&
+            incoming().keys().hasAll(['spaceId', 'ownerId', 'candidate', 'createdAt']) &&
+            incoming().keys().hasOnly(['spaceId', 'ownerId', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+            isValidIceCandidate(incoming(), spaceId) &&
+            incoming().ownerId == request.auth.uid &&
+            incoming().createdAt == request.time &&
+            isSpaceMember(spaceId);
+
+          allow update: if false;
+          allow delete: if isValidId(spaceId) && isValidId(callId) && isValidId(candId) && isSpaceMember(spaceId);
+        }
+
+        match /calleeCandidates/{candId} {
+          allow get: if isValidId(spaceId) && isValidId(callId) && isValidId(candId) && isSpaceMember(spaceId);
+          allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+          allow create: if isVerified() &&
+            isValidId(spaceId) &&
+            isValidId(callId) &&
+            isValidId(candId) &&
+            incoming().keys().hasAll(['spaceId', 'ownerId', 'candidate', 'createdAt']) &&
+            incoming().keys().hasOnly(['spaceId', 'ownerId', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+            isValidIceCandidate(incoming(), spaceId) &&
+            incoming().ownerId == request.auth.uid &&
+            incoming().createdAt == request.time &&
+            isSpaceMember(spaceId);
+
+          allow update: if false;
+          allow delete: if isValidId(spaceId) && isValidId(callId) && isValidId(candId) && isSpaceMember(spaceId);
+        }
       }
     }
 

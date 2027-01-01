@@ -26,7 +26,7 @@ export type MedicationCategory = 'medication' | 'supplement' | 'contraceptive';
 export type ReminderCategory = 'period' | 'fertile' | 'bbt' | 'hydration' | 'medication' | 'self-care';
 export type ReminderTrigger = 'daily' | 'days-before-period' | 'phase';
 
-export type NavTab = 'today' | 'calendar' | 'analytics' | 'report' | 'reminders' | 'guide' | 'profile';
+export type NavTab = 'today' | 'chat' | 'calendar' | 'analytics' | 'report' | 'reminders' | 'guide' | 'profile';
 
 export interface UserProfile {
   ownerId: string;
