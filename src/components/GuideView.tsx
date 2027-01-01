@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, Heart, Printer, Search } from 'lucide-react';
+import { APP_OWNER_NAME, APP_PARTNER_NAME } from '../lib/appConfig';
 
 interface GuideSection {
   id: string;
@@ -14,7 +15,7 @@ const MANUAL_SECTIONS: GuideSection[] = [
     title: '01. Your first 5 minutes & private 2-person access',
     summary: 'Set up your baseline once so predictions, care notes, and private chat stay locked just for the two of you.',
     bullets: [
-      'Sign in with Google or your verified email account. Shamim (owner) adds Nivedha’s email inside Profile → Private access (2 people only) — everyone else is automatically blocked.',
+      'Sign in with Google or your verified email account. The space owner adds their partner’s email inside Profile → Private access (2 people only) — everyone else is automatically blocked.',
       'Complete the 6-step health questionnaire (last period date, typical cycle length, pain baseline, habits, birth control, medical context, and ovulation signs).',
       'Optional: add 2–6 past period start dates on Step 1 to unlock cycle variation stats right away.',
       'Add daily supplements or medications in the Care tab and personalize your Partner Comfort Card on Today.',
@@ -45,7 +46,7 @@ const MANUAL_SECTIONS: GuideSection[] = [
   {
     id: 'chat-calls',
     title: '04. Secret 2-person chat, voice notes & video calls',
-    summary: 'Your own private WhatsApp-style space locked strictly between Shamim and Nivedha.',
+    summary: 'Your own private WhatsApp-style space locked strictly between the two of you.',
     bullets: [
       'Real-time chat: Open the Chat tab to send messages with read double-checkmarks, live "typing..." indicators, reply-to quotes, emoji reactions, and hover/tap delete for your own messages.',
       'Voice notes: Tap the microphone button when the message box is empty to record and send quick voice notes (up to 35 seconds).',
@@ -62,7 +63,7 @@ const MANUAL_SECTIONS: GuideSection[] = [
     bullets: [
       'One-tap Care Signals (Today): Tap Bad cramps, Need snacks, Need a hug, Call tonight, or Quiet rest to send both an instant banner on the other person’s Today screen and a message inside Chat.',
       'Acknowledge care: Incoming care signals show an "I’m on it ♡" button so she knows you saw it right away.',
-      'Partner Care Autopilot: When Shamim logs in, Today highlights phase-aware reminders (including an advance heads-up when her next period is ~4 days away) with a quick "Send love pulse" button.',
+      'Partner Care Autopilot: When the partner account logs in, Today highlights phase-aware reminders (including an advance heads-up when the next period is ~4 days away) with a quick "Send love pulse" button.',
       'Partner Comfort Card: Save your favorite warm drink, snack, comfort item, and short note — tap "Copy care note" to copy a short message without exposing any private pain, BBT, or medical logs.',
     ],
   },
@@ -139,7 +140,7 @@ const MANUAL_SECTIONS: GuideSection[] = [
       'Why did a button say it could not save? Check that you are online and signed in with a verified email listed under Profile → Private access. Refresh once and try again — the app shows an exact note if anything blocks a save.',
       'Why did my period come 3–5 days late? Travel, fever/illness, poor sleep, heavy workouts, or high stress can temporarily delay ovulation — tag them as Triggers so you remember why.',
       'When should I talk to a doctor? If pain regularly hits 7+/10 or disrupts daily life, cycles are frequently <21d or >35d, bleeding lasts >7 days, you soak a pad/tampon every 1–2 hours, or unexpected spotting occurs.',
-      'Can anyone else read our chat, photos, or logs? No. Strict security rules allow only Shamim’s email and Nivedha’s verified email to access your shared space — everyone else is denied automatically.',
+      'Can anyone else read our chat, photos, or logs? No. Strict security rules allow only the owner and the single invited verified email to access your shared space — everyone else is denied automatically.',
     ],
   },
 ];
@@ -208,12 +209,12 @@ export function GuideView() {
         <Heart className="w-5 h-5 fill-[#B85D6E] text-[#B85D6E] mt-0.5 shrink-0" />
         <div className="space-y-1">
           <p className="font-display italic text-lg text-[#6B2F3B]">
-            For my dearest Nivedha — <span className="font-tamil not-italic text-base">அன்புடன்</span>
+            For {APP_PARTNER_NAME} — <span className="font-tamil not-italic text-base">அன்புடன்</span>
           </p>
           <p className="text-sm text-[#6B2F3B]/90 leading-relaxed">
-            I built Thuli just for you so taking care of yourself feels gentle, unhurried, and deeply cared for. Everything here works even if you only visit once a month — and whenever you need warm tea, rest, or company, I&apos;m always right here.
+            I built Thuli so taking care of yourself feels gentle, unhurried, and deeply cared for. Everything here works even if you only visit once a month — and whenever you need warm tea, rest, or company, I&apos;m always right here.
           </p>
-          <p className="text-xs font-medium text-[#964555] pt-0.5">— Always yours, Shamim</p>
+          <p className="text-xs font-medium text-[#964555] pt-0.5">— Always yours, {APP_OWNER_NAME}</p>
         </div>
       </section>
 
@@ -338,7 +339,7 @@ export function GuideView() {
       {/* Warm Sign-Off */}
       <p className="text-center text-xs text-[#964555] font-display italic pb-2 flex items-center justify-center gap-1.5">
         <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E]" />
-        Made with endless love by Shamim for Nivedha · <span className="font-tamil not-italic">துளி</span>
+        Made with love by {APP_OWNER_NAME} for {APP_PARTNER_NAME} · <span className="font-tamil not-italic">துளி</span>
       </p>
     </div>
   );

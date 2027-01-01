@@ -106,7 +106,7 @@ export function MemoriesView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs text-[#6B5F56]">
-            Locked strictly to Shamim &amp; Nivedha · <span className="font-tamil">நமது நினைவுகள்</span>
+            Locked strictly for just the two of you · <span className="font-tamil">நமது நினைவுகள்</span>
           </p>
           <h1 className="font-display text-3xl sm:text-4xl text-[#2B2420] mt-1">
             {t.memoriesTitle}

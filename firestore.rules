@@ -38,7 +38,8 @@ service cloud.firestore {
     }
 
     function isBootstrapOwnerEmail() {
-      return isVerified() && authEmail() == 'shamimsalaudin@gmail.com';
+      // Replace with your own verified email (lowercase) before deploying rules to Firebase Console
+      return isVerified() && authEmail() == 'owner@example.com';
     }
 
     function isValidId(id) {
@@ -497,7 +498,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     match /spaces/{spaceId} {
       allow get: if isValidId(spaceId) && isVerified() && (
-        (resource == null && spaceId == 'thuli-shamim-nivedha' && isBootstrapOwnerEmail()) ||
+        (resource == null && spaceId == 'thuli-couple-space' && isBootstrapOwnerEmail()) ||
         (resource != null && (
           request.auth.uid == resource.data.ownerUid ||
           (authEmail() != '' && authEmail() in resource.data.memberEmails)
@@ -507,7 +508,7 @@ service cloud.firestore {
 
       allow create: if isBootstrapOwnerEmail() &&
         isValidId(spaceId) &&
-        spaceId == 'thuli-shamim-nivedha' &&
+        spaceId == 'thuli-couple-space' &&
         incoming().keys().hasAll(['spaceId', 'ownerUid', 'ownerEmail', 'memberEmails', 'createdAt', 'updatedAt']) &&
         incoming().keys().hasOnly(['spaceId', 'ownerUid', 'ownerEmail', 'partnerEmail', 'memberEmails', 'createdAt', 'updatedAt']) &&
         isValidSpaceDoc(incoming(), spaceId) &&

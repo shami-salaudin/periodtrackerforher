@@ -33,6 +33,6 @@ Before making your own fork **Public** on GitHub, verify that you have **never**
 - `.env` or `.env.local` files containing private `VITE_TURN_*` credentials or secrets.
 - Firebase Admin **service account JSON keys**.
 - Personal partner data, JSON backups, CSV/PDF exports, or screenshots showing private messages/health logs.
-- Hardcoded personal email addresses you prefer to keep private (replace them in `src/lib/spaceService.ts` and `firestore.rules` before publishing, or keep your personal fork **Private**).
+- Hardcoded personal email addresses (store yours in `VITE_OWNER_EMAIL` on Vercel / `.env.local` and keep placeholders in `firestore.rules` inside public forks).
 
 *(Note: Firebase **client** config values like `apiKey` and `projectId` are public identifiers by design — actual security is enforced strictly by `firestore.rules` and Firebase Auth Authorized Domains.)*

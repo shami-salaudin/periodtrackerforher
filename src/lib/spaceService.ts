@@ -22,8 +22,15 @@ import {
 } from '../types/health';
 import { cleanPayload, db, handleFirestoreError, OperationType } from './firebase';
 
-export const SPACE_ID = 'thuli-shamim-nivedha';
-export const OWNER_EMAIL = 'shamimsalaudin@gmail.com';
+import {
+  APP_OWNER_EMAIL,
+  APP_OWNER_NAME,
+  APP_PARTNER_NAME,
+  APP_SPACE_ID,
+} from './appConfig';
+
+export const SPACE_ID = APP_SPACE_ID;
+export const OWNER_EMAIL = APP_OWNER_EMAIL;
 
 export interface SpaceDoc {
   spaceId: string;
@@ -98,9 +105,9 @@ export async function ensureOrLoadSpace(
       return {
         status: 'denied',
         reason:
-          email === OWNER_EMAIL
+          OWNER_EMAIL && email === OWNER_EMAIL
             ? 'Your email could not be verified yet. Please verify your email and try again.'
-            : `This Thuli space belongs to ${OWNER_EMAIL} (owner) and Nivedha. Sign out and sign in with ${OWNER_EMAIL} to manage access, or ask Shamim to add your email.`,
+            : `This Thuli space belongs strictly to its owner and invited partner. Sign out and sign in with an invited verified email, or ask ${APP_OWNER_NAME} to add access for ${APP_PARTNER_NAME}.`,
       };
     }
     handleFirestoreError(err, OperationType.GET, path);

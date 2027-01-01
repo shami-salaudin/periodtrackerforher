@@ -1,4 +1,5 @@
 import { CycleRecord, DailyLog, MedicationItem, ReminderItem, UserProfile } from '../types/health';
+import { APP_OWNER_NAME, APP_PARTNER_NAME } from './appConfig';
 
 const STORAGE_KEY = 'thuli_health_store_v1';
 
@@ -13,7 +14,7 @@ export interface ThuliStore {
 export function createDefaultProfile(): UserProfile {
   return {
     ownerId: 'local-user',
-    displayName: 'Nivedha',
+    displayName: APP_PARTNER_NAME,
     preferredTempUnit: 'C',
     preferredWaterUnit: 'L',
     onboardingCompleted: false,
@@ -36,8 +37,8 @@ export function createDefaultProfile(): UserProfile {
     medicalConditions: [],
     ovulationTrackingEnabled: true,
     usualOvulationSigns: [],
-    partnerName: 'Shamim',
-    comfortNote: 'Always here for you with warm tea, patience, and zero rush. — Shamim',
+    partnerName: APP_OWNER_NAME,
+    comfortNote: `Always here for you with warm tea, patience, and zero rush. — ${APP_OWNER_NAME}`,
   };
 }
 

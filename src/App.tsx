@@ -59,6 +59,7 @@ import {
   TypingPresence,
 } from './lib/chatService';
 import { auth, testConnection } from './lib/firebase';
+import { APP_OWNER_NAME, APP_PARTNER_NAME } from './lib/appConfig';
 import { AppLang, getStoredLang, saveStoredLang, STRINGS } from './lib/i18n';
 import {
   acknowledgeCareSignal,
@@ -797,7 +798,7 @@ function ThuliApp() {
           </p>
           <p className="text-xs text-[#6B5F56] inline-flex items-center gap-1.5 justify-center">
             <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E]" />
-            Made with love for Nivedha...
+            Made with love for {APP_PARTNER_NAME}...
           </p>
         </div>
       </div>
@@ -904,8 +905,8 @@ function ThuliApp() {
   }
 
   const t = STRINGS[lang];
-  const myChatName = isOwner ? profile.partnerName || 'Shamim' : profile.displayName || 'Nivedha';
-  const partnerChatLabel = isOwner ? profile.displayName || 'Nivedha' : profile.partnerName || 'Shamim';
+  const myChatName = isOwner ? profile.partnerName || APP_OWNER_NAME : profile.displayName || APP_PARTNER_NAME;
+  const partnerChatLabel = isOwner ? profile.displayName || APP_PARTNER_NAME : profile.partnerName || APP_OWNER_NAME;
 
   const handleChangeLang = (next: AppLang) => {
     setLang(next);
@@ -1001,11 +1002,11 @@ function ThuliApp() {
           <PWAInstallButton variant="compact" />
           <div className="space-y-1">
             <p className="text-xs font-medium text-[#2B2420] truncate">
-              {profile.displayName || 'Nivedha'}
+              {profile.displayName || APP_PARTNER_NAME}
             </p>
             <p className="text-[11px] text-[#964555] font-display italic inline-flex items-center gap-1">
               <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E] shrink-0" />
-              Shamim for Nivedha · <span className="font-tamil not-italic">அன்புடன்</span>
+              {profile.partnerName || APP_OWNER_NAME} &amp; {profile.displayName || APP_PARTNER_NAME} · <span className="font-tamil not-italic">அன்புடன்</span>
             </p>
             <p className="text-[10px] text-[#6B5F56]">{t.ourPrivateSpace}</p>
           </div>

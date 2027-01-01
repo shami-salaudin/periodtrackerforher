@@ -286,7 +286,7 @@ export function ProfileView({
                       type="email"
                       value={partnerDraft}
                       onChange={(e) => setPartnerDraft(e.target.value)}
-                      placeholder="her.email@gmail.com"
+                      placeholder="partner@example.com"
                       className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#DCD2C7] text-sm bg-[#FAF6F1]/50 focus:bg-white focus:border-[#B85D6E] focus:outline-none min-h-[42px]"
                     />
                     <button

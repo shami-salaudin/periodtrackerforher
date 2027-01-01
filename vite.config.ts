@@ -17,7 +17,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'Thuli — Private Care & Chat',
           short_name: 'Thuli',
-          description: 'A private cycle tracker, care companion, and 2-person chat & call app made with love for Nivedha.',
+          description: 'A private cycle tracker, care companion, and 2-person chat & call app made with love for two.',
           theme_color: '#FAF6F1',
           background_color: '#FAF6F1',
           display: 'standalone',

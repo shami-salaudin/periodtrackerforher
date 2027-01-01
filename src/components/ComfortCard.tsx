@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { Check, Copy, Edit3, Heart } from 'lucide-react';
 import { CycleSnapshot } from '../lib/analytics';
+import { APP_OWNER_NAME, APP_PARTNER_NAME } from '../lib/appConfig';
 import { PHASE_META, UserProfile } from '../types/health';
 
 interface ComfortCardProps {
@@ -15,7 +16,7 @@ export function ComfortCard({ profile, snapshot, onSaveComfort }: ComfortCardPro
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [partnerName, setPartnerName] = useState(profile.partnerName || 'Shamim');
+  const [partnerName, setPartnerName] = useState(profile.partnerName || APP_OWNER_NAME);
   const [comfortDrink, setComfortDrink] = useState(profile.comfortDrink || '');
   const [comfortSnack, setComfortSnack] = useState(profile.comfortSnack || '');
   const [comfortItem, setComfortItem] = useState(profile.comfortItem || '');
@@ -28,8 +29,8 @@ export function ComfortCard({ profile, snapshot, onSaveComfort }: ComfortCardPro
       ? format(parseISO(snapshot.predictedNextPeriod), 'MMM d')
       : 'not set yet';
 
-    const displayPartner = profile.partnerName || 'Shamim';
-    const displayOwner = profile.displayName || 'Nivedha';
+    const displayPartner = profile.partnerName || APP_OWNER_NAME;
+    const displayOwner = profile.displayName || APP_PARTNER_NAME;
     const lines = [
       `Thuli (துளி) · Care note for ${displayPartner} ♡`,
       `Current phase: ${phaseMeta.label} (${phaseMeta.tamilLabel}) · Day ${snapshot.cycleDay}`,
@@ -77,10 +78,10 @@ export function ComfortCard({ profile, snapshot, onSaveComfort }: ComfortCardPro
         <div>
           <p className="text-xs text-[#6B5F56] inline-flex items-center gap-1.5">
             <Heart className="w-3.5 h-3.5 fill-[#B85D6E] text-[#B85D6E]" />
-            Shamim &amp; Nivedha&apos;s comfort card · privacy-safe share
+            Private comfort card · privacy-safe share
           </p>
           <h3 className="font-display text-xl text-[#2B2420] mt-0.5">
-            How to spoil {profile.displayName || 'Nivedha'} — for {profile.partnerName || 'Shamim'}
+            How to spoil {profile.displayName || APP_PARTNER_NAME} — for {profile.partnerName || APP_OWNER_NAME}
           </h3>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -113,7 +114,7 @@ export function ComfortCard({ profile, snapshot, onSaveComfort }: ComfortCardPro
                 maxLength={60}
                 value={partnerName}
                 onChange={(e) => setPartnerName(e.target.value)}
-                placeholder="e.g. Shamim"
+                placeholder="Your partner's name"
                 className="w-full px-3 py-2 rounded-lg border border-[#DCD2C7] text-sm min-h-[40px]"
               />
             </label>
@@ -196,7 +197,7 @@ export function ComfortCard({ profile, snapshot, onSaveComfort }: ComfortCardPro
         </div>
       ) : (
         <p className="text-xs text-[#6B5F56] pt-2 border-t border-[#EFE7DD] leading-relaxed">
-          Tap <strong>Edit</strong> to list your favorite warm drink, snacks, and comfort wishes so Shamim always knows exactly how to take care of you. <strong>Copy care note</strong> shares only these sweet tips — never raw medical logs or BBT data.
+          Tap <strong>Edit</strong> to list your favorite warm drink, snacks, and comfort wishes so {profile.partnerName || APP_OWNER_NAME} always knows exactly how to take care of you. <strong>Copy care note</strong> shares only these sweet tips — never raw medical logs or BBT data.
         </p>
       )}
     </section>

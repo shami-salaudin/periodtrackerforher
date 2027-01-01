@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { addDays, format, parseISO, subDays } from 'date-fns';
 import { ArrowRight, BookOpen, CalendarPlus, Check, Droplets, Flame, Heart, Moon, Plus, Sparkles, Thermometer } from 'lucide-react';
 import { CycleSnapshot, formatTemp, formatWater } from '../lib/analytics';
+import { APP_OWNER_NAME, APP_PARTNER_NAME } from '../lib/appConfig';
 import { getContextualTips, PHASE_CARE_GUIDES } from '../lib/careContent';
 import { downloadForecastIcs } from '../lib/exports';
 import { AppLang, STRINGS } from '../lib/i18n';
@@ -108,7 +109,7 @@ export function TodayView({
               {format(parseISO(todayKey), 'EEEE, MMMM d, yyyy')} · <span className="font-tamil">{phaseMeta.tamilLabel}</span>
             </p>
             <h1 className="font-display text-3xl sm:text-4xl text-[#2B2420] leading-tight mt-1">
-              {t.hello}, {profile.displayName || 'Nivedha'}
+              {t.hello}, {profile.displayName || APP_PARTNER_NAME}
             </h1>
             <p className="text-xs text-[#964555] mt-1 inline-flex items-center gap-1.5 font-display italic">
               <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E]" />
@@ -144,22 +145,22 @@ export function TodayView({
           </div>
         </div>
 
-        {/* Phase-aware love note from Shamim */}
+        {/* Phase-aware love note */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-[#F9EBEF]/75 border border-[#E9CFD6]">
           <div className="flex items-start gap-2.5">
             <Heart className="w-4 h-4 fill-[#B85D6E] text-[#B85D6E] mt-0.5 shrink-0" />
             <div className="space-y-0.5">
               <p className="font-display italic text-sm text-[#6B2F3B] leading-relaxed">
                 {snapshot.phase === 'menstrual'
-                  ? '“Rest softly today, Nivedha. Let me bring the warm tea, your favorite snack, and take everything slow with you.”'
+                  ? `“Rest softly today, ${profile.displayName || APP_PARTNER_NAME}. Let me bring the warm tea, your favorite snack, and take everything slow with you.”`
                   : snapshot.phase === 'follicular'
-                  ? '“Your bright energy is rising again, Nivedha — I’m always cheering for everything you dream up this week.”'
+                  ? `“Your bright energy is rising again, ${profile.displayName || APP_PARTNER_NAME} — I’m always cheering for everything you dream up this week.”`
                   : snapshot.phase === 'ovulatory'
-                  ? '“You’re glowing inside and out today, Nivedha. Hope you feel as loved and cherished as you truly are.”'
-                  : '“Be extra gentle with yourself these days, Nivedha. No pressure, no rush — I’m always right here by your side.”'}
+                  ? `“You’re glowing inside and out today, ${profile.displayName || APP_PARTNER_NAME}. Hope you feel as loved and cherished as you truly are.”`
+                  : `“Be extra gentle with yourself these days, ${profile.displayName || APP_PARTNER_NAME}. No pressure, no rush — I’m always right here by your side.”`}
               </p>
               <p className="text-[11px] text-[#964555]">
-                — Shamim
+                — {profile.partnerName || APP_OWNER_NAME}
                 {hasCycleAnchor && snapshot.predictedNextPeriod ? (
                   <>
                     {' · '}Next check-up around{' '}
@@ -326,7 +327,7 @@ export function TodayView({
         </section>
       )}
 
-      {/* Partner Care Autopilot Nudge (for Shamim) */}
+      {/* Partner Care Autopilot Nudge */}
       {isOwner && (
         <section className="px-5 py-4 rounded-2xl bg-[#EAF1EC] border border-[#C9D9CF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
@@ -337,7 +338,7 @@ export function TodayView({
               {snapshot.daysUntilNextPeriod !== null &&
               snapshot.daysUntilNextPeriod >= 0 &&
               snapshot.daysUntilNextPeriod <= 4
-                ? `Heads up: Nivedha’s next period may start in ~${snapshot.daysUntilNextPeriod === 0 ? 'today' : `${snapshot.daysUntilNextPeriod} days`}. ${wellnessPlan.partnerNudge}`
+                ? `Heads up: ${profile.displayName || APP_PARTNER_NAME}’s next period may start in ~${snapshot.daysUntilNextPeriod === 0 ? 'today' : `${snapshot.daysUntilNextPeriod} days`}. ${wellnessPlan.partnerNudge}`
                 : wellnessPlan.partnerNudge}
             </p>
           </div>

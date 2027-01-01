@@ -6,6 +6,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import { ArrowLeft, Eye, EyeOff, Heart, Lock, Mail } from 'lucide-react';
+import { APP_OWNER_NAME, APP_PARTNER_NAME } from '../lib/appConfig';
 import { auth, googleProvider } from '../lib/firebase';
 
 interface SignInScreenProps {
@@ -123,7 +124,7 @@ export function SignInScreen({ onSignedIn }: SignInScreenProps) {
           </div>
           <p className="font-display italic text-sm text-[#964555] flex items-center justify-center gap-1.5">
             <Heart className="w-3.5 h-3.5 fill-[#B85D6E] text-[#B85D6E]" />
-            Made with love by Shamim for Nivedha
+            Made with love by {APP_OWNER_NAME} for {APP_PARTNER_NAME}
           </p>
           <p className="text-xs text-[#6B5F56] flex items-center justify-center gap-1.5">
             <Lock className="w-3 h-3 text-[#4E6E5B]" />
@@ -285,7 +286,7 @@ export function SignInScreen({ onSignedIn }: SignInScreenProps) {
         </form>
 
         <p className="text-[11px] text-[#6B5F56] text-center leading-relaxed pt-2 border-t border-[#F3ECE3]">
-          Locked strictly for just us two — Shamim &amp; Nivedha. Both Google and email sign-in are free with Firebase.
+          Locked strictly for just two verified accounts. Both Google and email sign-in are free with Firebase.
         </p>
       </div>
     </div>

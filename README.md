@@ -10,7 +10,7 @@
 
 <br />
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-B85D6E?style=flat-square)](LICENSE)
+[![License: Personal Use](https://img.shields.io/badge/License-Non--Commercial_Personal_Use-B85D6E?style=flat-square)](LICENSE)
 [![React 19](https://img.shields.io/badge/React-19-2B2420?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-4E6E5B?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-6E506B?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
@@ -44,7 +44,7 @@ I wanted something completely different for the person I love — a quiet, warm,
 - **Gives us our own private little corner of the internet** — real-time chat, voice notes, view-once photos, WebRTC voice & video calls, and a shared Memory Vault & countdown timeline.
 - **Runs 100% free** on the Firebase Spark tier and Vercel hobby plan.
 
-Because every couple deserves a space like this, I’m opening **Thuli** under the MIT License so anyone can fork it, personalize the names and colors, and gift a private version to their girlfriend, wife, or partner.
+Because every couple deserves a space like this, **Thuli** is **free and source-available for personal use** — any boyfriend, girlfriend, husband, or wife can fork it, plug in their own names via environment variables, and gift a private copy to their partner. *(Commercial reuse or paid resale requires permission — see [License &amp; Connect](#-license--connect-with-the-creator).)*
 
 ---
 
@@ -119,13 +119,18 @@ cd thuli
 npm install
 ```
 
-### 2. Personalize for the Two of You
+### 2. Personalize via Environment Variables (No Code Editing!)
 
-Update these values with your names, emails, and a unique private space ID (full line-by-line guide in [`docs/SETUP.md`](docs/SETUP.md)):
+Copy `.env.example` to `.env.local` (locally) and add the same variables in **Vercel → Settings → Environment Variables**:
 
-- `src/lib/spaceService.ts` — change `SPACE_ID` and `OWNER_EMAIL`.
-- `firestore.rules` — update the bootstrap owner email and space ID to match.
-- `index.html`, `src/App.tsx`, `src/components/TodayView.tsx`, `src/components/SignInScreen.tsx`, `src/components/GuideView.tsx`, `src/components/ComfortCard.tsx`, `src/components/MemoriesView.tsx`, `src/lib/localStore.ts` — personalize the partner names and dedication notes.
+```env
+VITE_SPACE_ID=thuli-your-unique-space
+VITE_OWNER_EMAIL=you@example.com
+VITE_OWNER_NAME=Your Name
+VITE_PARTNER_NAME=Partner Name
+```
+
+In `firestore.rules` (only inside **your own** Firebase Console → Firestore → Rules), replace the two placeholders `owner@example.com` and `thuli-couple-space` with your own email and space ID. Full walkthrough in [`docs/SETUP.md`](docs/SETUP.md).
 
 ### 3. Connect Your Own Free Firebase Project
 
@@ -220,16 +225,21 @@ Have an idea that would make someone’s partner smile? Open a [feature request]
 
 ---
 
-## 📄 License
+## 📄 License &amp; Connect with the Creator
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
+Distributed under the **[Thuli Personal-Use Source-Available License](LICENSE)**:
+- **Free for couples &amp; individuals:** Fork, customize, and self-host for your own personal, non-commercial use with attribution.
+- **Commercial rights retained:** Selling, monetizing, running paid hosting/SaaS plans, or white-labeling Thuli requires prior written permission from the maintainer.
+
+**Want to build one for your girlfriend/partner and need a hand — or want a custom build/feature?**  
+Open a thread in **GitHub Issues** or **Discussions** on this repository to connect directly with the creator!
 
 ---
 
 <div align="center">
 
 <p>
-  <strong>Made with endless love by Shamim for Nivedha · <span lang="ta">துளி</span></strong><br />
+  <strong>Made with love for couples who care deeply · Thuli (<span lang="ta">துளி</span>)</strong><br />
   <sub>If Thuli inspires you to build something gentle for someone you love, consider giving this repo a ⭐</sub>
 </p>
 

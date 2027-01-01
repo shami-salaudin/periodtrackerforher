@@ -71,7 +71,7 @@ export const STRINGS: Record<
     monthlyCheckup: 'Monthly check-up',
     optionalDailyLog: 'Optional daily log',
     editDay: 'Edit day',
-    loveTagline: 'With all my love, Shamim',
+    loveTagline: 'Always here for you',
     ourPrivateSpace: 'Our private 2-person space',
     thinkingOfYou: 'Thinking of you',
     reliefMode: 'Relief mode',

@@ -235,7 +235,7 @@ export function MonthlyCheckupModal({
           {step === 0 && (
             <>
               <p className="text-sm text-[#6B5F56] leading-relaxed">
-                Take your time, <strong className="text-[#2B2420]">Nivedha</strong> — just once a month is all it takes. Update everything here in one calm sitting, and every calendar day and chart updates for you automatically.
+                Take your time — just once a month is all it takes. Update everything here in one calm sitting, and every calendar day and chart updates for you automatically.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

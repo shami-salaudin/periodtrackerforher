@@ -53,20 +53,31 @@ npm install
 
 ---
 
-## 4. Personalize Thuli for the Two of You
+## 4. Personalize Thuli via Environment Variables (No Code Edits Needed)
 
-### A. Lock the Database to Your Own Email & Space ID
+### A. Set Your Private Couple Variables
 
-Pick a unique lowercase `SPACE_ID` (letters, numbers, hyphens only — e.g., `thuli-alex-maya`) and replace the owner email in **both** places:
+Copy `.env.example` to `.env.local` for local dev (and add the exact same variables under **Vercel → Project Settings → Environment Variables** for production):
 
-1. **`src/lib/spaceService.ts`**
-   - `SPACE_ID` → your custom space ID
-   - `OWNER_EMAIL` → your verified email (lowercase)
-2. **`firestore.rules`**
-   - `isBootstrapOwnerEmail()` → your verified email (lowercase)
-   - Both occurrences of the bootstrap space ID inside `match /spaces/{spaceId}` → your custom space ID
+```env
+VITE_SPACE_ID=thuli-alex-maya
+VITE_OWNER_EMAIL=you@example.com
+VITE_OWNER_NAME=Alex
+VITE_PARTNER_NAME=Maya
+```
 
-### B. Deploy Security Rules
+Never commit `.env.local` to GitHub — it is already ignored by `.gitignore`.
+
+### B. Update Your Own Firebase Security Rules
+
+In `firestore.rules` (when publishing to **your own** Firebase Console → Firestore Database → Rules), replace the two placeholders with your exact values:
+
+1. `owner@example.com` → your verified owner email (lowercase)
+2. `thuli-couple-space` → your exact `VITE_SPACE_ID`
+
+*(Keep placeholders inside a public GitHub fork so your personal email never appears online!)*
+
+### C. Deploy Security Rules
 
 Using the [Firebase CLI](https://firebase.google.com/docs/cli):
 
@@ -77,24 +88,7 @@ firebase use your-firebase-project-id
 firebase deploy --only firestore:rules
 ```
 
-*(Alternatively, paste the contents of `firestore.rules` directly into **Firebase Console → Firestore Database → Rules** and click **Publish**.)*
-
-### C. Customize Names, Titles & Dedication Notes
-
-Search across the codebase for the original partner names and tailor them to your own story:
-
-| File | What to Customize |
-| :--- | :--- |
-| `index.html` | Page `<title>`, description, and OpenGraph social share text |
-| `vite.config.ts` | Installed PWA name, short name, description, and theme color |
-| `src/lib/localStore.ts` | Default `displayName` |
-| `src/components/SignInScreen.tsx` | Welcome tagline & sign-off note |
-| `src/components/TodayView.tsx` | Phase-aware partner greeting notes |
-| `src/components/ComfortCard.tsx` | Comfort card title & subtitle |
-| `src/components/MonthlyCheckupModal.tsx` | Monthly check-up encouragement line |
-| `src/components/MemoriesView.tsx` | Memory vault subtitle |
-| `src/components/GuideView.tsx` | Dedication letter & footer sign-off |
-| `src/App.tsx` | Sidebar tagline & default chat display names |
+*(Alternatively, paste your edited rules directly into **Firebase Console → Firestore Database → Rules** and click **Publish**.)*
 
 ---
 
