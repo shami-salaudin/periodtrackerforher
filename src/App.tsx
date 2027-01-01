@@ -70,7 +70,16 @@ import {
   subscribeCountdowns,
   subscribeMemories,
 } from './lib/memoryService';
-import { sendLocalNotification } from './lib/notifications';
+import {
+  clearNotificationsByTag,
+  sendLocalNotification,
+  setAppBadgeCount,
+} from './lib/notifications';
+import {
+  playCareAlertChime,
+  playMessageChime,
+  unlockAudio,
+} from './lib/soundEffects';
 import {
   clearLocalStore,
   createDefaultProfile,
@@ -133,11 +142,46 @@ function ThuliApp() {
   const [showReliefMode, setShowReliefMode] = useState(false);
 
   const lastMsgIdRef = useRef<string | null>(null);
+  const lastSignalIdRef = useRef<string | null>(null);
   const lastCallStampRef = useRef<number>(0);
 
   const todayKey = format(new Date(), 'yyyy-MM-dd');
   const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const activeTabRef = useRef<NavTab>('today');
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  // Unlock Web Audio on first user interaction so incoming calls ring aloud
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('touchstart', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchstart', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  // Route taps on service worker notifications back to the right tab
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; tag?: string } | undefined;
+      if (data?.type !== 'THULI_NOTIFICATION_CLICK') return;
+      if (data.tag === 'thuli-msg' || data.tag === 'thuli-call') {
+        setActiveTab('chat');
+      } else if (data.tag === 'thuli-care') {
+        setActiveTab('today');
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, []);
 
   const [showMonthlyCheckup, setShowMonthlyCheckup] = useState(false);
   const [logSheetDate, setLogSheetDate] = useState<string | null>(null);
@@ -261,11 +305,13 @@ function ThuliApp() {
           newest.id !== lastMsgIdRef.current &&
           newest.ownerId !== user.uid
         ) {
-          if (document.hidden || activeTab !== 'chat') {
+          if (document.hidden || activeTabRef.current !== 'chat') {
+            playMessageChime();
             sendLocalNotification(
               `${newest.senderName} · Thuli`,
               newest.kind === 'pulse' ? 'Sent you a Thinking of you pulse ♡' : newest.text,
               'thuli-msg',
+              { vibrate: [160, 80, 160], renotify: true, url: '/' },
             );
           }
         }
@@ -277,7 +323,26 @@ function ThuliApp() {
       },
     );
     const unsubPresence = subscribePresence(space.spaceId, setTypingList);
-    const unsubSignals = subscribeCareSignals(space.spaceId, setCareSignals);
+    const unsubSignals = subscribeCareSignals(space.spaceId, (items) => {
+      const newest = items[0];
+      if (
+        newest &&
+        lastSignalIdRef.current &&
+        newest.id !== lastSignalIdRef.current &&
+        newest.ownerId !== user.uid &&
+        !newest.acknowledged
+      ) {
+        playCareAlertChime();
+        sendLocalNotification(
+          `${newest.senderName} needs care`,
+          newest.label,
+          'thuli-care',
+          { requireInteraction: true, renotify: true, vibrate: [250, 100, 250], url: '/' },
+        );
+      }
+      if (newest) lastSignalIdRef.current = newest.id;
+      setCareSignals(items);
+    });
     const unsubMemories = subscribeMemories(space.spaceId, setMemories);
     const unsubCountdowns = subscribeCountdowns(space.spaceId, setCountdowns);
     const unsubCall = subscribeActiveCall(
@@ -294,7 +359,15 @@ function ThuliApp() {
             `Incoming ${call.callType} call`,
             `${call.callerName} is calling you privately on Thuli`,
             'thuli-call',
+            {
+              requireInteraction: true,
+              renotify: true,
+              vibrate: [600, 220, 600, 220, 600],
+              url: '/',
+            },
           );
+        } else if (!call || call.status !== 'ringing') {
+          clearNotificationsByTag('thuli-call');
         }
         setActiveCall(call);
       },
@@ -310,7 +383,7 @@ function ThuliApp() {
       unsubCountdowns();
       unsubCall();
     };
-  }, [authReady, user?.uid, space?.spaceId, activeTab]);
+  }, [authReady, user?.uid, space?.spaceId]);
 
   const snapshot = useMemo(
     () => buildCycleSnapshot(profile, cycles, todayKey),
@@ -325,6 +398,33 @@ function ThuliApp() {
         : 0,
     [messages, activeUid],
   );
+
+  // Sync home-screen app icon badge and flash browser tab title on incoming call / unread messages
+  useEffect(() => {
+    const incomingRinging = Boolean(
+      activeCall && activeCall.status === 'ringing' && activeUid && activeCall.ownerId !== activeUid,
+    );
+    setAppBadgeCount(incomingRinging ? Math.max(1, unreadCount) : unreadCount);
+
+    const baseTitle = 'Thuli — Private Care & Chat';
+    if (!incomingRinging) {
+      document.title = unreadCount > 0 ? `(${unreadCount}) ${baseTitle}` : baseTitle;
+      return undefined;
+    }
+
+    let toggle = false;
+    const callerLabel = activeCall?.callerName || 'Partner';
+    const flash = () => {
+      toggle = !toggle;
+      document.title = toggle ? `Incoming call · ${callerLabel}` : baseTitle;
+    };
+    flash();
+    const id = window.setInterval(flash, 1000);
+    return () => {
+      window.clearInterval(id);
+      document.title = unreadCount > 0 ? `(${unreadCount}) ${baseTitle}` : baseTitle;
+    };
+  }, [activeCall, activeUid, unreadCount]);
 
   const handleSignedIn = (justCreatedEmailAccount?: boolean) => {
     if (justCreatedEmailAccount && auth.currentUser && !auth.currentUser.emailVerified) {

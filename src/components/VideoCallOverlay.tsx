@@ -9,6 +9,8 @@ import {
   RefreshCw,
   Video,
   VideoOff,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   addIceCandidateDoc,
@@ -19,6 +21,12 @@ import {
   updateCallStatus,
   writeCallAnswer,
 } from '../lib/chatService';
+import { clearNotificationsByTag } from '../lib/notifications';
+import {
+  startIncomingRingtone,
+  startRingbackTone,
+  stopAllRingSounds,
+} from '../lib/soundEffects';
 
 interface VideoCallOverlayProps {
   spaceId: string;
@@ -86,6 +94,7 @@ export function VideoCallOverlay({
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
+  const [ringSilenced, setRingSilenced] = useState(false);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -124,6 +133,9 @@ export function VideoCallOverlay({
     setMicMuted(false);
     setCamOff(false);
     setElapsed(0);
+    setRingSilenced(false);
+    stopAllRingSounds();
+    clearNotificationsByTag('thuli-call');
   }, []);
 
   const attachLocalStream = (stream: MediaStream) => {
@@ -338,6 +350,18 @@ export function VideoCallOverlay({
     return () => window.clearInterval(id);
   }, [phase]);
 
+  // Play incoming ringtone or caller ringback tone automatically
+  useEffect(() => {
+    if (phase === 'incoming' && !ringSilenced) {
+      return startIncomingRingtone();
+    }
+    if (phase === 'ringing') {
+      return startRingbackTone();
+    }
+    stopAllRingSounds();
+    return undefined;
+  }, [phase, ringSilenced]);
+
   // Ensure video elements stay bound across phase transitions
   useEffect(() => {
     if (localStreamRef.current) attachLocalStream(localStreamRef.current);
@@ -441,10 +465,14 @@ export function VideoCallOverlay({
   // Compact incoming call modal
   if (phase === 'incoming') {
     return (
-      <div className="fixed inset-0 z-50 bg-[#2B2420]/55 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-50 bg-[#2B2420]/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div className="w-full max-w-sm bg-white border border-[#E8DFD5] rounded-3xl p-7 text-center space-y-5 animate-fade-in">
-          <div className="w-16 h-16 rounded-full bg-[#F9EBEF] text-[#B85D6E] flex items-center justify-center mx-auto">
-            {callType === 'video' ? <Video className="w-7 h-7" /> : <Phone className="w-7 h-7" />}
+          <div className="relative w-20 h-20 mx-auto flex items-center justify-center">
+            <span className="absolute inset-0 rounded-full bg-[#B85D6E]/25 animate-ping" />
+            <span className="absolute inset-1.5 rounded-full bg-[#F9EBEF] animate-pulse" />
+            <div className="relative w-16 h-16 rounded-full bg-[#B85D6E] text-white flex items-center justify-center">
+              {callType === 'video' ? <Video className="w-7 h-7" /> : <Phone className="w-7 h-7" />}
+            </div>
           </div>
           <div className="space-y-1">
             <p className="text-xs text-[#964555] font-medium">
@@ -454,7 +482,15 @@ export function VideoCallOverlay({
               {activeCall?.callerName || partnerLabel}
             </h2>
           </div>
-          <div className="grid grid-cols-2 gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => setRingSilenced((s) => !s)}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E8DFD5] bg-[#FAF6F1] text-[11px] font-medium text-[#6B5F56] hover:text-[#2B2420]"
+          >
+            {ringSilenced ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            {ringSilenced ? 'Ring silenced' : 'Silence ring'}
+          </button>
+          <div className="grid grid-cols-2 gap-3 pt-1">
             <button
               type="button"
               onClick={() => void handleDecline()}

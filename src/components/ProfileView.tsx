@@ -1,5 +1,5 @@
 import { ChangeEvent, FormEvent, useRef, useState } from 'react';
-import { Bell, CalendarPlus, Download, Edit3, Globe, Lock, LogOut, PhoneCall, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
+import { Bell, CalendarPlus, Download, Edit3, Globe, Lock, LogOut, PhoneCall, ShieldCheck, Trash2, Upload, Users, Volume2, VolumeX } from 'lucide-react';
 import { CycleSnapshot } from '../lib/analytics';
 import { hasTurnRelayConfigured } from '../lib/chatService';
 import { downloadCyclesCsv, downloadDailyLogsCsv, downloadForecastIcs, downloadJsonBackup } from '../lib/exports';
@@ -9,8 +9,10 @@ import {
   getNotificationPref,
   isNotificationSupported,
   requestNotificationPermission,
+  sendLocalNotification,
   setNotificationPref,
 } from '../lib/notifications';
+import { getSoundEnabled, playTestAlert, setSoundEnabled } from '../lib/soundEffects';
 import { SpaceDoc } from '../lib/spaceService';
 import { CycleRecord, DailyLog, MedicationItem, ReminderItem, UserProfile } from '../types/health';
 import { clearPinLock, getPinAutoLock, hasPinLock, savePinLock, setPinAutoLock } from './PinLockScreen';
@@ -68,6 +70,7 @@ export function ProfileView({
   const [pinMsg, setPinMsg] = useState('');
   const [autoLock, setAutoLock] = useState(() => getPinAutoLock());
   const [notifEnabled, setNotifEnabled] = useState(() => getNotificationPref());
+  const [soundOn, setSoundOn] = useState(() => getSoundEnabled());
   const [notifMsg, setNotifMsg] = useState('');
 
   const handleSavePin = async (e: FormEvent) => {
@@ -444,7 +447,45 @@ export function ProfileView({
             >
               {notifEnabled ? 'Alerts enabled (tap to pause)' : 'Enable message & call alerts'}
             </button>
-            {notifMsg && <p className="text-[11px] text-[#6B5F56]">{notifMsg}</p>}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !soundOn;
+                  setSoundEnabled(next);
+                  setSoundOn(next);
+                  setNotifMsg(next ? 'Ringtone & chimes turned on.' : 'Ringtone & chimes muted.');
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-medium min-h-[38px] ${
+                  soundOn
+                    ? 'bg-[#F9EBEF] border-[#E9CFD6] text-[#964555]'
+                    : 'bg-white border-[#E8DFD5] text-[#6B5F56]'
+                }`}
+              >
+                {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                {soundOn ? 'Sound on' : 'Sound muted'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playTestAlert();
+                  sendLocalNotification(
+                    'Thuli test alert',
+                    'Ringtone, vibration, and notifications are working!',
+                    'thuli-test',
+                    { requireInteraction: false, vibrate: [300, 120, 300] },
+                  );
+                  setNotifMsg('Played test ringtone & sent a sample alert.');
+                }}
+                className="py-2 rounded-xl border border-[#DCD2C7] bg-white text-[#2B2420] text-xs font-medium hover:bg-[#FAF6F1] min-h-[38px]"
+              >
+                Test ring &amp; alert
+              </button>
+            </div>
+            <p className="text-[11px] text-[#6B5F56] leading-relaxed">
+              Tap <strong>Test ring &amp; alert</strong> once on each phone so your browser unlocks ringing sound and vibration. Keep Thuli open in the background or installed on your Home Screen for live call rings.
+            </p>
+            {notifMsg && <p className="text-[11px] text-[#2F4A3A]">{notifMsg}</p>}
             <div className="pt-2 border-t border-[#F3ECE3] flex items-start gap-2 text-[11px] text-[#6B5F56]">
               <PhoneCall className="w-3.5 h-3.5 text-[#4E6E5B] mt-0.5 shrink-0" />
               <span>
