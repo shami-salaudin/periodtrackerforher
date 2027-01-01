@@ -869,7 +869,7 @@ function ThuliApp() {
           </p>
           <p className="text-xs text-[#6B5F56] inline-flex items-center gap-1.5 justify-center">
             <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E]" />
-            Made with love for {APP_PARTNER_NAME}...
+            Opening your private space...
           </p>
         </div>
       </div>

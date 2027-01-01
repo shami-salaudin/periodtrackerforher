@@ -6,7 +6,6 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import { ArrowLeft, Eye, EyeOff, Heart, Lock, Mail } from 'lucide-react';
-import { APP_OWNER_NAME, APP_PARTNER_NAME } from '../lib/appConfig';
 import { auth, googleProvider } from '../lib/firebase';
 
 interface SignInScreenProps {
@@ -124,7 +123,7 @@ export function SignInScreen({ onSignedIn }: SignInScreenProps) {
           </div>
           <p className="font-display italic text-sm text-[#964555] flex items-center justify-center gap-1.5">
             <Heart className="w-3.5 h-3.5 fill-[#B85D6E] text-[#B85D6E]" />
-            Made with love by {APP_OWNER_NAME} for {APP_PARTNER_NAME}
+            Made with love for two
           </p>
           <p className="text-xs text-[#6B5F56] flex items-center justify-center gap-1.5">
             <Lock className="w-3 h-3 text-[#4E6E5B]" />

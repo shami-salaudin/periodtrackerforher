@@ -24,8 +24,6 @@ import { cleanPayload, db, handleFirestoreError, OperationType } from './firebas
 
 import {
   APP_OWNER_EMAIL,
-  APP_OWNER_NAME,
-  APP_PARTNER_NAME,
   APP_SPACE_ID,
 } from './appConfig';
 
@@ -107,7 +105,7 @@ export async function ensureOrLoadSpace(
         reason:
           OWNER_EMAIL && email === OWNER_EMAIL
             ? 'Your email could not be verified yet. Please verify your email and try again.'
-            : `This Thuli space belongs strictly to its owner and invited partner. Sign out and sign in with an invited verified email, or ask ${APP_OWNER_NAME} to add access for ${APP_PARTNER_NAME}.`,
+            : 'This Thuli space belongs strictly to its owner and invited partner. Sign out and sign in with an invited verified email, or ask the space owner to invite your email.',
       };
     }
     handleFirestoreError(err, OperationType.GET, path);
