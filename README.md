@@ -65,9 +65,10 @@ Because every couple deserves a space like this, **Thuli** is **free and source-
       <h3>🌸 Calm Cycle &amp; Health Tracking</h3>
       <ul>
         <li><strong>Monthly Check-Up (4 calm steps):</strong> log start date, daily flow, peak pain, remedies, mood, sleep, stress, and triggers in ~3 minutes.</li>
-        <li>Optional daily logs (BBT, LH strips, cervical mucus, water, cravings, skin, digestion).</li>
-        <li>Color-coded calendar with predicted periods (<code>Est.</code>), fertile window (<code>F</code>), ovulation (<code>O</code>), and high-pain markers (<code>P</code>).</li>
-        <li><strong>Clinical OB/GYN Report:</strong> 3/6/12-month flags, pattern highlights, doctor questions, and clean print-to-PDF export.</li>
+        <li><strong>1-Tap Today Check-In:</strong> log <em>“Period started today”</em>, <code>+250 ml / +500 ml</code> hydration, Flow, Pain (<code>0–10</code>), Mood, Energy (<code>1–5</code>), and <strong>Medication Streaks</strong> directly on Today.</li>
+        <li>Optional daily logs (BBT, LH strips, cervical mucus, cravings, skin, digestion) + <strong>5 Care Focus Modes</strong> (General, PCOS, Endo/Pain, BBT/Fertility, TTC).</li>
+        <li>Color-coded calendar with predicted periods (<code>Est.</code>), fertile window (<code>F</code>), ovulation (<code>O</code>), high-pain markers (<code>P</code>), and <strong>BBT 3-over-6 Coverline</strong>.</li>
+        <li><strong>Clinical OB/GYN Report:</strong> 3/6/12-month flags, BBT thermal-shift summary, pattern highlights, doctor questions, and clean print-to-PDF export.</li>
       </ul>
     </td>
   </tr>
@@ -77,17 +78,17 @@ Because every couple deserves a space like this, **Thuli** is **free and source-
       <ul>
         <li>Real-time messaging with read double-checks, live typing indicator, reply-to quotes, and emoji reactions.</li>
         <li><strong>Voice notes</strong> (up to 35s) &amp; compressed <strong>photos</strong> including <strong>View-Once</strong> private photos.</li>
-        <li>One-tap glowing <em>“Thinking of you”</em> love pulse.</li>
+        <li>One-tap glowing <em>“Thinking of you”</em> pulse &amp; <strong>Hold-to-Send Heartbeat</strong> (1.2s tactile press-and-hold vibration + chime).</li>
         <li><strong>WebRTC Voice &amp; Video Calls</strong> with mute, camera toggle, flip front/back camera, ringing tones, caller ringback, Android vibration, and tap-to-open notifications.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🤍 Care Signals, Wellness &amp; Memory Vault</h3>
+      <h3>🤍 Partner Care, Love Studio &amp; Memory Vault</h3>
       <ul>
-        <li><strong>One-tap Care Signals:</strong> <em>Bad cramps</em>, <em>Need snacks</em>, <em>Need a hug</em>, <em>Call tonight</em>, or <em>Quiet rest</em> — instant banner + chime + chat drop with <em>“I’m on it ♡”</em> reply.</li>
-        <li><strong>Partner Autopilot &amp; Comfort Card:</strong> gentle heads-up ~4 days before her period + shareable comfort preferences without exposing medical logs.</li>
-        <li><strong>Guided Relief Mode:</strong> calming 4-4-6 breathing animation + 10/15/20/30-min heat-pad timer.</li>
-        <li><strong>Memory Vault &amp; Countdowns:</strong> pinned love notes, photo keepsakes, and special date countdowns.</li>
+        <li><strong>Dedicated Partner Care View:</strong> direct Connect Bar, her live cycle snapshot &amp; 7-day comfort forecast, priority urgent alerts, redeemed <strong>Order From Me</strong> coupons, and automatic <strong>Period Care-Kit Prep</strong> checklist 5 days early.</li>
+        <li><strong>Love Jar, Coupons &amp; Open-When Capsules:</strong> daily <em>“Why I Love You Today”</em> cards, 1-tap care coupons (back rub, sweet treat, listen, walk, movie), and time capsules unlocked on Period Day 1, Cramps <code>5+</code>, PMS days, or future dates.</li>
+        <li><strong>Guided Relief Mode &amp; Partner Calm Voice:</strong> calming 4-4-6 breathing circle + 10/15/20/30-min heat-pad timer with her partner’s recorded voice guide + matched symptom remedies.</li>
+        <li><strong>3-Tab Memory Vault &amp; Date Spinner:</strong> Timeline, Countdowns &amp; <strong>On This Day</strong> flashbacks, Open-When Letters, <strong>Shared Bucket List</strong> (with completion photos), and phase-matched date spinner.</li>
       </ul>
     </td>
   </tr>
@@ -99,10 +100,10 @@ Because every couple deserves a space like this, **Thuli** is **free and source-
 | :--- | :--- |
 | **Bilingual (English ↔ தமிழ்)** | Instant in-app language toggle for warm English or Tamil labels and phase names (`ஓய்வு`, `எழுச்சி`, `மலர்ச்சி`, `அமைதி`). |
 | **Installable Mobile App (PWA)** | Full-screen portrait standalone launch on Android &amp; iOS with custom app icons, offline app shell caching, and home-screen unread icon badge. |
-| **Home-Friendly Wellness Guide** | Phase-synced food (rasam, ragi malt, tender coconut, dates, chamomile/tulsi tea), movement, sleep, and skin tips tailored to all 4 cycle phases. |
-| **Analytics &amp; Correlations** | Cycle length chart vs. 21–35 day clinical band, BBT curve, symptom-to-phase matrix, Pearson *r* lifestyle correlations, and ranked remedy effectiveness. |
+| **Home-Friendly Wellness &amp; Remedy Match** | Phase-synced food (rasam, ragi malt, tender coconut, dates, chamomile/tulsi tea), movement, sleep, and skin tips plus instant home remedies matched to logged symptoms. |
+| **Analytics, BBT Coverline &amp; Smart Discoveries** | Cycle length chart vs. 21–35 day clinical band, **BBT 3-over-6 coverline**, symptom-to-phase matrix, Pearson *r* lifestyle correlations, ranked remedy effectiveness, and 7-day comfort outlook. |
 | **Own Your Data Forever** | One-click exports for Apple/Google Calendar (`.ics`), spreadsheets (`.csv`), and full JSON backup &amp; restore. |
-| **Built-in 12-Section User Guide** | Printable quick-start manual + searchable 14-term plain-English glossary right inside the app. |
+| **Built-in 12-Section User Guide** | Printable quick-start manual + searchable 18-term plain-English glossary right inside the app. |
 | **100% Free-Tier Friendly** | Compressed photos &amp; compact audio stored directly inside Firestore documents (zero paid Storage bucket required, zero CORS headaches). |
 
 ---
@@ -126,11 +127,12 @@ Copy `.env.example` to `.env.local` (locally) and add the same variables in **Ve
 ```env
 VITE_SPACE_ID=thuli-your-unique-space
 VITE_OWNER_EMAIL=you@example.com
-VITE_OWNER_NAME=Your Name
-VITE_PARTNER_NAME=Partner Name
+# Optional fallback labels (leave blank to keep names strictly inside private Firestore after login):
+VITE_OWNER_NAME=Partner
+VITE_PARTNER_NAME=My Love
 ```
 
-In `firestore.rules` (only inside **your own** Firebase Console → Firestore → Rules), replace the two placeholders `owner@example.com` and `thuli-couple-space` with your own email and space ID. Full walkthrough in [`docs/SETUP.md`](docs/SETUP.md).
+Pre-login screens, loading screens, and access-denied messages **never** show personal names publicly. In `firestore.rules` (only inside **your own** Firebase Console → Firestore → Rules), replace the two placeholders `owner@example.com` and `thuli-couple-space` with your own email and space ID. Full walkthrough in [`docs/SETUP.md`](docs/SETUP.md).
 
 ### 3. Connect Your Own Free Firebase Project
 
@@ -197,7 +199,7 @@ For full schema details, directory layout, WebRTC handshake sequence diagrams, o
 
 | Document | Purpose |
 | :--- | :--- |
-| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Complete 12-section partner handbook + 14-term plain-English glossary |
+| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Complete 12-section partner handbook + 18-term plain-English glossary |
 | [`docs/SETUP.md`](docs/SETUP.md) | Step-by-step local setup &amp; how to personalize Thuli for your partner |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Free deployment to Vercel + Firebase + optional TURN relay + mobile PWA install |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Tech stack, Firestore data model, WebRTC signaling flow, and offline sound/PWA design |
@@ -209,12 +211,14 @@ For full schema details, directory layout, WebRTC handshake sequence diagrams, o
 
 ## 🗺 Roadmap
 
-- [x] Strictly 2-person Firestore space with Google &amp; Email/Password auth
-- [x] Once-a-month Check-Up + optional daily logs + OB/GYN print-to-PDF report
+- [x] Strictly 2-person Firestore space with Google &amp; Email/Password auth (zero names exposed pre-login)
+- [x] Once-a-month Check-Up, 1-tap Today quick check-in, Care Focus Modes &amp; OB/GYN print-to-PDF report
 - [x] Real-time chat, voice notes, compressed photos, view-once photos &amp; WebRTC video/voice calls
 - [x] Offline Web Audio ringtones, ringback tone, vibration, message/care chimes &amp; app icon badge
-- [x] Care Signals, Partner Autopilot, Comfort Card, Wellness Guide &amp; Guided Relief Mode
-- [x] Private Memory Vault &amp; shared countdowns
+- [x] Dedicated Partner Care Dashboard, Care-Kit Prep, Love Studio, Date Night Spinner &amp; Partner Calm Voice
+- [x] Daily Love Jar, Order-From-Me Care Coupons, Hold-to-Send Heartbeat &amp; Guided Relief Mode
+- [x] Private 3-Tab Memory Vault (Timeline, On This Day, Open-When Time Capsules &amp; Shared Bucket List)
+- [x] BBT 3-over-6 thermal shift coverline, 7-day comfort outlook, medication streaks &amp; Smart Discoveries
 - [x] English ↔ தமிழ் toggle, 4-digit PIN lock, installable offline PWA
 - [ ] Optional **Firebase Cloud Messaging (FCM)** serverless push notifications to wake completely closed phones
 - [ ] Optional **Capacitor** wrapper guide for building private Android `.apk` / iOS builds

@@ -89,15 +89,15 @@ Everything lives under a single private shared space document owned by the boots
 | Subcollection / Doc | Purpose | Key Design Notes |
 | :--- | :--- | :--- |
 | `spaces/{spaceId}` | Space metadata | `ownerUid`, `ownerEmail`, `memberEmails` (max 2) |
-| `profile/main` | Health baseline &amp; comfort card | Safe live `getDoc` check before `updateDoc` vs. `setDoc` |
+| `profile/main` | Health baseline, Care Focus Modes &amp; comfort card | Safe live `getDoc` check before `updateDoc` vs. `setDoc` |
 | `cycles/{cycleId}` | Monthly period records | Flow, peak pain, triggers, remedies, effectiveness |
-| `dailyLogs/{yyyy-MM-dd}` | Optional daily entries | Flow, pain, BBT, LH, mucus, sleep, stress, mood, water |
-| `medications/{medId}` | Supplements &amp; medications | Dosage, frequency, optional reminder time |
+| `dailyLogs/{yyyy-MM-dd}` | Optional daily entries | Flow, pain, BBT, LH, mucus, sleep, stress, mood, water, medications taken |
+| `medications/{medId}` | Supplements &amp; medications | Dosage, frequency, optional reminder time, adherence streaks |
 | `reminders/{reminderId}` | Cycle-aware reminders | Phase or day-offset triggers |
 | `messages/{messageId}` | Real-time 2-person chat | Supports `text`, `voice`, `photo`, `pulse`, `care`, `viewOnce`, `viewedBy`, `reactions`, `replyToId`, `readBy` |
 | `presence/{uid}` | Live typing indicator | Self-owned doc (`docId == request.auth.uid`) with expiring `typingUntilMs` |
-| `careSignals/{signalId}` | One-tap Care Signals | Instant banner + acknowledge flag |
-| `memories/{memoryId}` | Private Memory Vault | Notes, milestones, compressed photos, `pinned` flag |
+| `careSignals/{signalId}` | One-tap Care Signals, Coupons &amp; Heartbeats | Instant banner + acknowledge flag (`heartbeat`, `order-*`, `care`) |
+| `memories/{memoryId}` | 3-Tab Private Memory Vault | Standard keepsakes, `[CAPSULE:*]` Open-When letters, `[LOVEJAR]` cards, `[RELIEF_VOICE]` calm guide, `[BUCKET:*]` shared dreams |
 | `countdowns/{countdownId}` | Shared countdowns | Title, target date, optional emoji |
 | `calls/active` | WebRTC signaling doc | Cleared before each fresh offer so either partner can initiate calls cleanly |
 | `calls/active/callerCandidates` | Caller ICE candidates | Cleared on start and end |

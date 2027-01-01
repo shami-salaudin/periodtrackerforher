@@ -56,7 +56,7 @@ Everything you and your partner need for calm, private cycle tracking, daily car
 
 ## 09. Analytics, BBT 3-over-6 Coverline & Smart Discoveries
 All insights are computed directly from your own entries — never sent to outside AI services:
-- **Personal Smart Discoveries & 7-Day Outlook:** Highlights what habits (sleep, hydration, top remedies) correlate with better comfort plus medication adherence streaks.
+- **Personal Smart Discoveries, Medication Streaks & 7-Day Outlook:** Highlights what habits (sleep, hydration, top remedies) correlate with better comfort, tracks daily supplement adherence streaks, and gives a 7-day phase/comfort preview.
 - **BBT 3-over-6 Coverline:** Automatically draws the coverline, confirmed ovulation shift day, and luteal length when 9+ BBT readings fall within a cycle.
 - **Symptom-to-Phase Matrix & Lifestyle Correlations** comparing low vs. high habit days with sample size `n=`.
 
@@ -92,7 +92,11 @@ All insights are computed directly from your own entries — never sent to outsi
 | **PWA** | Progressive Web App — installs onto your phone Home Screen like a native app without browser bars. |
 | **View-once photo** | A private chat photo that can be opened once by the receiver, then stays hidden. |
 | **Care Signal** | One-tap status card on Today (e.g., *“Bad cramps”*) that alerts the other person and drops into Chat. |
-| **Relief Mode** | Fullscreen comfort helper combining 4-4-6 breathing with a 10–30 minute heat-pad timer. |
+| **Relief Mode** | Fullscreen comfort helper combining 4-4-6 breathing, your partner’s calm voice guide, and a 10–30 minute heat-pad timer. |
+| **Hold-to-Send Heartbeat** | Press and hold for ~1.2 seconds to send a gentle double-pulse vibration and heartbeat tone across both accounts. |
+| **Love Jar & Care Coupons** | Daily *"Why I Love You Today"* cards plus 1-tap *Order From Me* coupons (back rub, sweet treat, listen, walk, cozy movie). |
+| **Open-When Time Capsule** | A note or voice letter sealed until Period Day 1, Cramps 5+, PMS window, Anytime, or a chosen future calendar date. |
+| **BBT 3-over-6 Coverline** | Fertility awareness rule confirming ovulation when 3 consecutive waking temperatures stay above the previous 6 baseline readings. |
 | **TURN Relay** | Optional network helper ensuring video/voice calls connect through strict carrier or office firewalls. |
 | **Cycle variation (± std dev)** | Typical month-to-month swing in cycle length; under ±3.5 days is very regular. |
 | **Pearson *r* correlation** | Number from `−1` to `+1` showing how strongly two habits move together. |

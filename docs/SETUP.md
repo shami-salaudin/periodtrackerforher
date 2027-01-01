@@ -62,11 +62,12 @@ Copy `.env.example` to `.env.local` for local dev (and add the exact same variab
 ```env
 VITE_SPACE_ID=thuli-alex-maya
 VITE_OWNER_EMAIL=you@example.com
-VITE_OWNER_NAME=Alex
-VITE_PARTNER_NAME=Maya
+# Optional fallback labels (leave empty if you prefer names stored strictly in Firestore after login):
+VITE_OWNER_NAME=Partner
+VITE_PARTNER_NAME=My Love
 ```
 
-Never commit `.env.local` to GitHub — it is already ignored by `.gitignore`.
+Public sign-in, loading, and access-denied screens never expose couple names. Never commit `.env.local` to GitHub — it is already ignored by `.gitignore`.
 
 ### B. Update Your Own Firebase Security Rules
 
