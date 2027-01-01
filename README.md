@@ -199,6 +199,7 @@ For full schema details, directory layout, WebRTC handshake sequence diagrams, o
 
 | Document | Purpose |
 | :--- | :--- |
+| [`docs/index.html`](docs/index.html) | Static **GitHub Pages** project website (auto-deployed via `.github/workflows/pages.yml`) |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Complete 12-section partner handbook + 18-term plain-English glossary |
 | [`docs/SETUP.md`](docs/SETUP.md) | Step-by-step local setup &amp; how to personalize Thuli for your partner |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Free deployment to Vercel + Firebase + optional TURN relay + mobile PWA install |
@@ -206,6 +207,8 @@ For full schema details, directory layout, WebRTC handshake sequence diagrams, o
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to propose features, report bugs, and submit pull requests |
 | [`SECURITY.md`](SECURITY.md) | Responsible disclosure &amp; pre-publish privacy checklist |
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Community guidelines (Contributor Covenant) |
+
+> **GitHub Pages:** In your repository **Settings → Pages**, set **Source** to **GitHub Actions** (or **Deploy from a branch → `/docs`**) to publish [`docs/index.html`](docs/index.html) as your project website automatically.
 
 ---
 
