@@ -1,0 +1,393 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import {
+  CycleRecord,
+  DailyLog,
+  FIELD_LIMITS,
+  MedicationItem,
+  ReminderItem,
+  UserProfile,
+} from '../types/health';
+import { cleanPayload, db, handleFirestoreError, OperationType } from './firebase';
+
+function trimStr(val: string | undefined, max: number): string | undefined {
+  if (val === undefined) return undefined;
+  return val.trim().slice(0, max);
+}
+
+function clampNum(val: number | undefined, min: number, max: number): number | undefined {
+  if (val === undefined || Number.isNaN(val)) return undefined;
+  return Math.min(max, Math.max(min, val));
+}
+
+function clampList(arr: string[] | undefined, max: number): string[] | undefined {
+  if (!arr) return undefined;
+  return arr.filter((x) => typeof x === 'string' && x.trim().length > 0).slice(0, max);
+}
+
+function validDateOrOmit(val: string | undefined): string | undefined {
+  if (!val) return undefined;
+  return /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : undefined;
+}
+
+function validTimeOrOmit(val: string | undefined): string | undefined {
+  if (!val) return undefined;
+  return /^\d{2}:\d{2}$/.test(val) ? val : undefined;
+}
+
+export async function loadAllUserData(uid: string): Promise<{
+  profile: UserProfile | null;
+  cycles: CycleRecord[];
+  dailyLogs: Record<string, DailyLog>;
+  medications: MedicationItem[];
+  reminders: ReminderItem[];
+}> {
+  const userPath = `users/${uid}`;
+  let profile: UserProfile | null = null;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (snap.exists()) {
+      profile = snap.data() as UserProfile;
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, userPath);
+  }
+
+  const cycles: CycleRecord[] = [];
+  const cyclesPath = `users/${uid}/cycles`;
+  try {
+    const q = query(collection(db, cyclesPath), where('ownerId', '==', uid), limit(120));
+    const snap = await getDocs(q);
+    snap.forEach((d) => {
+      cycles.push({ ...(d.data() as Omit<CycleRecord, 'id'>), id: d.id });
+    });
+    cycles.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, cyclesPath);
+  }
+
+  const dailyLogs: Record<string, DailyLog> = {};
+  const logsPath = `users/${uid}/dailyLogs`;
+  try {
+    const q = query(collection(db, logsPath), where('ownerId', '==', uid), limit(400));
+    const snap = await getDocs(q);
+    snap.forEach((d) => {
+      dailyLogs[d.id] = d.data() as DailyLog;
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, logsPath);
+  }
+
+  const medications: MedicationItem[] = [];
+  const medsPath = `users/${uid}/medications`;
+  try {
+    const q = query(collection(db, medsPath), where('ownerId', '==', uid), limit(60));
+    const snap = await getDocs(q);
+    snap.forEach((d) => {
+      medications.push({ ...(d.data() as Omit<MedicationItem, 'id'>), id: d.id });
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, medsPath);
+  }
+
+  const reminders: ReminderItem[] = [];
+  const remPath = `users/${uid}/reminders`;
+  try {
+    const q = query(collection(db, remPath), where('ownerId', '==', uid), limit(60));
+    const snap = await getDocs(q);
+    snap.forEach((d) => {
+      reminders.push({ ...(d.data() as Omit<ReminderItem, 'id'>), id: d.id });
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, remPath);
+  }
+
+  return { profile, cycles, dailyLogs, medications, reminders };
+}
+
+function sanitizeProfileFields(uid: string, profile: Partial<UserProfile>): Record<string, unknown> {
+  return cleanPayload({
+    ownerId: uid,
+    displayName: trimStr(profile.displayName || 'Friend', FIELD_LIMITS.displayName),
+    preferredTempUnit: profile.preferredTempUnit || 'C',
+    preferredWaterUnit: profile.preferredWaterUnit || 'L',
+    onboardingCompleted: Boolean(profile.onboardingCompleted),
+    lastPeriodStartDate: validDateOrOmit(profile.lastPeriodStartDate),
+    typicalCycleLength: clampNum(profile.typicalCycleLength ?? 28, 15, 90),
+    typicalPeriodLength: clampNum(profile.typicalPeriodLength ?? 5, 1, 20),
+    cycleRegularity: profile.cycleRegularity || 'mostly-regular',
+    typicalFlow: profile.typicalFlow || 'moderate',
+    spottingBetweenPeriods: profile.spottingBetweenPeriods,
+    passesClots: profile.passesClots,
+    baselinePainLevel: clampNum(profile.baselinePainLevel, 0, 10),
+    typicalPainLocations: clampList(profile.typicalPainLocations, FIELD_LIMITS.maxPainLocations),
+    pmsLeadDays: clampNum(profile.pmsLeadDays, 0, 20),
+    baselineMoodShifts: trimStr(profile.baselineMoodShifts, FIELD_LIMITS.moodShifts),
+    baselineSleepHours: clampNum(profile.baselineSleepHours, 0, 24),
+    baselineSleepQuality: clampNum(profile.baselineSleepQuality, 1, 5),
+    dailyWaterGoalMl: clampNum(profile.dailyWaterGoalMl, 250, 8000),
+    baselineStressLevel: clampNum(profile.baselineStressLevel, 1, 5),
+    exerciseFrequency: profile.exerciseFrequency,
+    caffeineHabits: trimStr(profile.caffeineHabits, FIELD_LIMITS.caffeineHabits),
+    trackingGoals: clampList(profile.trackingGoals, FIELD_LIMITS.maxGoals),
+    contraceptionMethod: trimStr(profile.contraceptionMethod, FIELD_LIMITS.contraceptionMethod),
+    contraceptionStartDate: validDateOrOmit(profile.contraceptionStartDate),
+    medicalConditions: clampList(profile.medicalConditions, FIELD_LIMITS.maxConditions),
+    allergies: trimStr(profile.allergies, FIELD_LIMITS.allergies),
+    obgynNotes: trimStr(profile.obgynNotes, FIELD_LIMITS.obgynNotes),
+    ovulationTrackingEnabled: profile.ovulationTrackingEnabled,
+    usualOvulationSigns: clampList(profile.usualOvulationSigns, FIELD_LIMITS.maxOvulationSigns),
+    baselineBbtC: clampNum(profile.baselineBbtC, 34, 41),
+    baselineSkinPatterns: trimStr(profile.baselineSkinPatterns, FIELD_LIMITS.baselineShort),
+    baselineCravings: trimStr(profile.baselineCravings, FIELD_LIMITS.baselineShort),
+    baselineDigestion: trimStr(profile.baselineDigestion, FIELD_LIMITS.baselineShort),
+    doctorQuestions: trimStr(profile.doctorQuestions, FIELD_LIMITS.doctorQuestions),
+    partnerName: trimStr(profile.partnerName, FIELD_LIMITS.partnerName),
+    comfortDrink: trimStr(profile.comfortDrink, FIELD_LIMITS.comfortDrink),
+    comfortSnack: trimStr(profile.comfortSnack, FIELD_LIMITS.comfortSnack),
+    comfortItem: trimStr(profile.comfortItem, FIELD_LIMITS.comfortItem),
+    comfortNote: trimStr(profile.comfortNote, FIELD_LIMITS.comfortNote),
+  });
+}
+
+export async function saveUserProfile(
+  uid: string,
+  profile: UserProfile,
+  existsAlready: boolean,
+): Promise<void> {
+  const path = `users/${uid}`;
+  const ref = doc(db, 'users', uid);
+  const fields = sanitizeProfileFields(uid, profile);
+  try {
+    if (existsAlready) {
+      const updateFields = { ...fields };
+      delete updateFields.ownerId;
+      await updateDoc(ref, {
+        ...updateFields,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...fields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, existsAlready ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function saveCycleRecord(
+  uid: string,
+  cycle: Omit<CycleRecord, 'ownerId' | 'createdAt' | 'updatedAt'>,
+  isExisting: boolean,
+): Promise<void> {
+  const path = `users/${uid}/cycles/${cycle.id}`;
+  const ref = doc(db, 'users', uid, 'cycles', cycle.id);
+  const fields = cleanPayload({
+    startDate: cycle.startDate,
+    endDate: validDateOrOmit(cycle.endDate),
+    periodLength: clampNum(cycle.periodLength, 1, 25),
+    overallFlow: cycle.overallFlow,
+    peakPain: clampNum(cycle.peakPain, 0, 10) ?? 0,
+    hardestDay: clampNum(cycle.hardestDay, 1, 20),
+    ovulationDate: validDateOrOmit(cycle.ovulationDate),
+    triggers: clampList(cycle.triggers, FIELD_LIMITS.maxTriggers),
+    remedies: clampList(cycle.remedies, FIELD_LIMITS.maxRemedies),
+    remedyEffectiveness: clampNum(cycle.remedyEffectiveness, 1, 5),
+    notes: trimStr(cycle.notes, FIELD_LIMITS.cycleNotes),
+  });
+  try {
+    if (isExisting) {
+      await updateDoc(ref, {
+        ...fields,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        ...fields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, isExisting ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function deleteCycleRecord(uid: string, cycleId: string): Promise<void> {
+  const path = `users/${uid}/cycles/${cycleId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'cycles', cycleId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function saveDailyLog(
+  uid: string,
+  log: Omit<DailyLog, 'ownerId' | 'createdAt' | 'updatedAt'>,
+  isExisting: boolean,
+): Promise<void> {
+  const path = `users/${uid}/dailyLogs/${log.dateKey}`;
+  const ref = doc(db, 'users', uid, 'dailyLogs', log.dateKey);
+  const fields = cleanPayload({
+    flow: log.flow,
+    clots: log.clots,
+    flowColor: log.flowColor,
+    painLevel: clampNum(log.painLevel, 0, 10) ?? 0,
+    painLocations: clampList(log.painLocations, FIELD_LIMITS.maxPainLocations),
+    symptoms: clampList(log.symptoms, FIELD_LIMITS.maxSymptoms),
+    moods: clampList(log.moods, FIELD_LIMITS.maxMoods),
+    energy: clampNum(log.energy, 1, 5) ?? 3,
+    stress: clampNum(log.stress, 1, 5) ?? 2,
+    sleepHours: clampNum(log.sleepHours, 0, 24),
+    sleepQuality: clampNum(log.sleepQuality, 1, 5),
+    waterMl: clampNum(log.waterMl, 0, 10000),
+    exerciseType: trimStr(log.exerciseType, FIELD_LIMITS.exerciseType),
+    exerciseMinutes: clampNum(log.exerciseMinutes, 0, 600),
+    exerciseIntensity: log.exerciseIntensity,
+    caffeineCups: clampNum(log.caffeineCups, 0, 20),
+    bbtC: clampNum(log.bbtC, 34, 41),
+    bbtTime: validTimeOrOmit(log.bbtTime),
+    cervicalMucus: log.cervicalMucus,
+    lhTest: log.lhTest,
+    ovulationPain: log.ovulationPain,
+    intimacy: log.intimacy,
+    libido: clampNum(log.libido, 1, 5),
+    cravings: clampList(log.cravings, FIELD_LIMITS.maxCravings),
+    skin: log.skin,
+    digestion: clampList(log.digestion, FIELD_LIMITS.maxDigestion),
+    medicationsTaken: clampList(log.medicationsTaken, FIELD_LIMITS.maxMedsTaken),
+    notes: trimStr(log.notes, FIELD_LIMITS.dailyNotes),
+  });
+  try {
+    if (isExisting) {
+      await updateDoc(ref, {
+        ...fields,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        dateKey: log.dateKey,
+        ...fields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, isExisting ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function deleteDailyLog(uid: string, dateKey: string): Promise<void> {
+  const path = `users/${uid}/dailyLogs/${dateKey}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'dailyLogs', dateKey));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function saveMedication(
+  uid: string,
+  med: Omit<MedicationItem, 'ownerId' | 'createdAt' | 'updatedAt'>,
+  isExisting: boolean,
+): Promise<void> {
+  const path = `users/${uid}/medications/${med.id}`;
+  const ref = doc(db, 'users', uid, 'medications', med.id);
+  const fields = cleanPayload({
+    name: trimStr(med.name, FIELD_LIMITS.medName) || 'Supplement',
+    category: med.category,
+    dosage: trimStr(med.dosage, FIELD_LIMITS.medDosage),
+    frequency: trimStr(med.frequency, FIELD_LIMITS.medFreq) || 'Daily',
+    reminderTime: validTimeOrOmit(med.reminderTime),
+    active: Boolean(med.active),
+    notes: trimStr(med.notes, FIELD_LIMITS.medNotes),
+  });
+  try {
+    if (isExisting) {
+      await updateDoc(ref, {
+        ...fields,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        ...fields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, isExisting ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function deleteMedication(uid: string, medId: string): Promise<void> {
+  const path = `users/${uid}/medications/${medId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'medications', medId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function saveReminder(
+  uid: string,
+  rem: Omit<ReminderItem, 'ownerId' | 'createdAt' | 'updatedAt'>,
+  isExisting: boolean,
+): Promise<void> {
+  const path = `users/${uid}/reminders/${rem.id}`;
+  const ref = doc(db, 'users', uid, 'reminders', rem.id);
+  const fields = cleanPayload({
+    title: trimStr(rem.title, FIELD_LIMITS.reminderTitle) || 'Reminder',
+    category: rem.category,
+    trigger: rem.trigger,
+    offsetDays: clampNum(rem.offsetDays, 0, 14),
+    targetPhase: rem.targetPhase,
+    timeOfDay: validTimeOrOmit(rem.timeOfDay) || '09:00',
+    enabled: Boolean(rem.enabled),
+    notes: trimStr(rem.notes, FIELD_LIMITS.reminderNotes),
+  });
+  try {
+    if (isExisting) {
+      await updateDoc(ref, {
+        ...fields,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        ...fields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, isExisting ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function deleteReminder(uid: string, remId: string): Promise<void> {
+  const path = `users/${uid}/reminders/${remId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'reminders', remId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}

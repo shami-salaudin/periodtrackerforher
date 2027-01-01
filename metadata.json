@@ -1,0 +1,6 @@
+{
+  "name": "Solenne",
+  "description": "End-to-end period and health tracker with comprehensive onboarding and daily questionnaires, cycle predictions, symptom-to-phase correlations, lifestyle analytics, custom reminders, and doctor-ready printable reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

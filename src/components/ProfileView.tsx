@@ -1,0 +1,446 @@
+import { ChangeEvent, FormEvent, useRef, useState } from 'react';
+import { CalendarPlus, Download, Edit3, LogOut, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
+import { CycleSnapshot } from '../lib/analytics';
+import { downloadCyclesCsv, downloadDailyLogsCsv, downloadForecastIcs, downloadJsonBackup } from '../lib/exports';
+import { ThuliStore } from '../lib/localStore';
+import { SpaceDoc } from '../lib/spaceService';
+import { CycleRecord, DailyLog, MedicationItem, ReminderItem, UserProfile } from '../types/health';
+
+interface ProfileViewProps {
+  profile: UserProfile;
+  snapshot: CycleSnapshot;
+  space: SpaceDoc;
+  userEmail: string;
+  isOwner: boolean;
+  cycles: CycleRecord[];
+  dailyLogs: Record<string, DailyLog>;
+  medications: MedicationItem[];
+  reminders: ReminderItem[];
+  onEditQuestionnaire: () => void;
+  onUpdateUnits: (tempUnit: 'C' | 'F', waterUnit: 'L' | 'oz') => Promise<void>;
+  onSavePartnerEmail: (email: string) => Promise<void>;
+  onImportBackup: (data: Partial<ThuliStore>) => Promise<void>;
+  onResetAll: () => Promise<void>;
+  onSignOut: () => Promise<void>;
+}
+
+export function ProfileView({
+  profile,
+  snapshot,
+  space,
+  userEmail,
+  isOwner,
+  cycles,
+  dailyLogs,
+  medications,
+  reminders,
+  onEditQuestionnaire,
+  onUpdateUnits,
+  onSavePartnerEmail,
+  onImportBackup,
+  onResetAll,
+  onSignOut,
+}: ProfileViewProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importError, setImportError] = useState('');
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [partnerDraft, setPartnerDraft] = useState(space.partnerEmail || '');
+  const [partnerSaving, setPartnerSaving] = useState(false);
+  const [partnerMsg, setPartnerMsg] = useState('');
+
+  const handleExportJson = () => {
+    downloadJsonBackup({ profile, cycles, dailyLogs, medications, reminders });
+  };
+
+  const handlePartnerSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setPartnerMsg('');
+    const trimmed = partnerDraft.trim().toLowerCase();
+    if (trimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setPartnerMsg('Please enter a valid email address.');
+      return;
+    }
+    if (trimmed && trimmed === space.ownerEmail) {
+      setPartnerMsg('That email is already the owner account.');
+      return;
+    }
+    setPartnerSaving(true);
+    try {
+      await onSavePartnerEmail(trimmed);
+      setPartnerMsg(trimmed ? 'Partner email saved.' : 'Partner access removed.');
+    } finally {
+      setPartnerSaving(false);
+    }
+  };
+
+  const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportError('');
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Partial<ThuliStore>;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setImportError('That file does not look like a valid Thuli JSON backup.');
+        return;
+      }
+      const hasValidSection =
+        parsed.profile !== undefined ||
+        Array.isArray(parsed.cycles) ||
+        (parsed.dailyLogs !== undefined && typeof parsed.dailyLogs === 'object') ||
+        Array.isArray(parsed.medications) ||
+        Array.isArray(parsed.reminders);
+      if (!hasValidSection) {
+        setImportError('No Thuli health records were found inside that backup file.');
+        return;
+      }
+      await onImportBackup(parsed);
+    } catch {
+      setImportError('Could not read that file. Please choose a valid .json backup.');
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-fade-in">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs text-[#6B5F56]">Intake questionnaire, private access &amp; units</p>
+          <h1 className="font-display text-3xl sm:text-4xl text-[#2B2420] mt-1">
+            Profile &amp; baseline
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={onEditQuestionnaire}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B85D6E] text-white text-sm font-medium hover:bg-[#964555] min-h-[44px] self-start sm:self-auto"
+        >
+          <Edit3 className="w-4 h-4" />
+          Edit 6-step questionnaire
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Intake Baseline Summary */}
+        <section className="lg:col-span-8 space-y-6">
+          <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-6">
+            <h2 className="font-display text-xl text-[#2B2420]">Your health questionnaire summary</h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+              <div className="border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Name</p>
+                <p className="font-medium text-[#2B2420] mt-0.5">{profile.displayName || 'Not set yet'}</p>
+              </div>
+              <div className="border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Typical cycle / period</p>
+                <p className="font-mono-nums font-medium text-[#2B2420] mt-0.5">
+                  {profile.typicalCycleLength}d cycle · {profile.typicalPeriodLength}d bleed
+                </p>
+              </div>
+              <div className="border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Regularity &amp; flow</p>
+                <p className="font-medium text-[#2B2420] mt-0.5 capitalize">
+                  {profile.cycleRegularity.replace('-', ' ')} · {profile.typicalFlow} flow
+                </p>
+              </div>
+              <div className="border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Pain baseline &amp; PMS lead</p>
+                <p className="font-mono-nums font-medium text-[#2B2420] mt-0.5">
+                  {profile.baselinePainLevel ?? 0}/10 · PMS {profile.pmsLeadDays ?? 5}d prior
+                </p>
+              </div>
+              <div className="border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Contraception</p>
+                <p className="font-medium text-[#2B2420] mt-0.5">{profile.contraceptionMethod || 'None'}</p>
+              </div>
+              <div className="border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Medical conditions</p>
+                <p className="font-medium text-[#2B2420] mt-0.5">
+                  {profile.medicalConditions?.length ? profile.medicalConditions.join(', ') : 'None reported'}
+                </p>
+              </div>
+              <div className="border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Sleep &amp; hydration targets</p>
+                <p className="font-mono-nums font-medium text-[#2B2420] mt-0.5">
+                  {profile.baselineSleepHours ?? 7.5}h sleep · {((profile.dailyWaterGoalMl ?? 2200) / 1000).toFixed(1)} L water
+                </p>
+              </div>
+              <div className="border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Ovulation signs tracked</p>
+                <p className="font-medium text-[#2B2420] mt-0.5">
+                  {profile.ovulationTrackingEnabled ? 'Enabled' : 'Hidden'}
+                  {profile.usualOvulationSigns?.length ? ` · ${profile.usualOvulationSigns.length} noted` : ''}
+                </p>
+              </div>
+              <div className="sm:col-span-2 border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Tracking goals</p>
+                <p className="text-sm text-[#2B2420] mt-0.5">
+                  {profile.trackingGoals?.length ? profile.trackingGoals.join(' · ') : 'Not selected yet'}
+                </p>
+              </div>
+              <div className="sm:col-span-2 border-b border-[#F3ECE3] pb-3">
+                <p className="text-xs text-[#6B5F56]">Skin, cravings &amp; digestion baseline</p>
+                <p className="text-xs text-[#2B2420] mt-1 leading-relaxed">
+                  {[profile.baselineSkinPatterns, profile.baselineCravings, profile.baselineDigestion]
+                    .filter(Boolean)
+                    .join(' — ') || 'Add notes anytime via the questionnaire.'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* 2-Person Private Access Card */}
+          <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
+            <div className="flex items-start gap-2.5">
+              <Users className="w-4 h-4 text-[#B85D6E] mt-1 shrink-0" />
+              <div>
+                <h2 className="font-display text-xl text-[#2B2420] leading-tight">
+                  Private access (2 people only)
+                </h2>
+                <p className="text-xs text-[#6B5F56] mt-1 leading-relaxed">
+                  Only the two verified emails below can open or edit this shared Thuli space. Everyone else is blocked automatically.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="p-3.5 rounded-xl bg-[#FAF6F1] border border-[#EFE7DD]">
+                <p className="text-[11px] text-[#6B5F56]">Account 1 · Owner</p>
+                <p className="font-medium text-[#2B2420] mt-0.5 break-all">{space.ownerEmail}</p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#FAF6F1] border border-[#EFE7DD]">
+                <p className="text-[11px] text-[#6B5F56]">Account 2 · Partner</p>
+                <p className="font-medium text-[#2B2420] mt-0.5 break-all">
+                  {space.partnerEmail || 'Not added yet'}
+                </p>
+              </div>
+            </div>
+
+            {isOwner ? (
+              <form onSubmit={handlePartnerSubmit} className="space-y-2.5 pt-1">
+                <label className="block">
+                  <span className="text-xs font-medium text-[#2B2420]">
+                    Partner&apos;s email (Google or verified email account)
+                  </span>
+                  <div className="mt-1.5 flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="email"
+                      value={partnerDraft}
+                      onChange={(e) => setPartnerDraft(e.target.value)}
+                      placeholder="her.email@gmail.com"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#DCD2C7] text-sm bg-[#FAF6F1]/50 focus:bg-white focus:border-[#B85D6E] focus:outline-none min-h-[42px]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={partnerSaving}
+                      className="px-4 py-2.5 rounded-xl bg-[#2B2420] text-white text-sm font-medium hover:bg-[#3F3631] disabled:opacity-60 min-h-[42px] whitespace-nowrap"
+                    >
+                      {partnerSaving ? 'Saving...' : 'Save email'}
+                    </button>
+                    {space.partnerEmail && (
+                      <button
+                        type="button"
+                        disabled={partnerSaving}
+                        onClick={async () => {
+                          setPartnerDraft('');
+                          setPartnerSaving(true);
+                          try {
+                            await onSavePartnerEmail('');
+                            setPartnerMsg('Partner access removed.');
+                          } finally {
+                            setPartnerSaving(false);
+                          }
+                        }}
+                        className="px-3.5 py-2.5 rounded-xl border border-[#E9CFD6] text-xs font-medium text-[#964555] hover:bg-[#F9EBEF] min-h-[42px]"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </label>
+                {partnerMsg && (
+                  <p className="text-xs text-[#2F4A3A] bg-[#EAF1EC] border border-[#C9D9CF] rounded-lg px-3 py-2">
+                    {partnerMsg}
+                  </p>
+                )}
+              </form>
+            ) : (
+              <p className="text-xs text-[#6B5F56]">
+                Only the space owner ({space.ownerEmail}) can change who has access.
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Units, Export & Privacy Controls */}
+        <aside className="lg:col-span-4 space-y-5">
+          <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
+            <h2 className="font-display text-lg text-[#2B2420]">Display units</h2>
+
+            <div>
+              <span className="text-xs text-[#6B5F56] block mb-1.5">Temperature (BBT)</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(['C', 'F'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => onUpdateUnits(u, profile.preferredWaterUnit)}
+                    className={`rounded-lg border text-sm font-medium min-h-[42px] ${
+                      profile.preferredTempUnit === u
+                        ? 'bg-[#F2ECF1] border-[#6E506B] text-[#6E506B]'
+                        : 'bg-white border-[#E8DFD5] text-[#6B5F56]'
+                    }`}
+                  >
+                    °{u}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="text-xs text-[#6B5F56] block mb-1.5">Hydration</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(['L', 'oz'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => onUpdateUnits(profile.preferredTempUnit, u)}
+                    className={`rounded-lg border text-sm font-medium min-h-[42px] ${
+                      profile.preferredWaterUnit === u
+                        ? 'bg-[#EAF1EC] border-[#4E6E5B] text-[#2F4A3A]'
+                        : 'bg-white border-[#E8DFD5] text-[#6B5F56]'
+                    }`}
+                  >
+                    {u === 'L' ? 'Liters (L)' : 'Ounces (oz)'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck className="w-4 h-4 text-[#4E6E5B] mt-0.5 shrink-0" />
+              <div>
+                <h2 className="font-display text-lg text-[#2B2420] leading-tight">Cloud sync &amp; backup</h2>
+                <p className="text-xs text-[#6B5F56] mt-1 leading-relaxed break-all">
+                  Signed in as {userEmail}. Changes sync across both authorized accounts.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {snapshot.futureCycles.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => downloadForecastIcs(snapshot, profile.displayName || 'Thuli')}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#C9D9CF] bg-[#EAF1EC]/60 text-sm font-medium text-[#2F4A3A] hover:bg-[#EAF1EC] min-h-[42px]"
+                >
+                  <CalendarPlus className="w-4 h-4" />
+                  Phone calendar (.ics)
+                </button>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadCyclesCsv(cycles, profile.typicalPeriodLength)}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCD2C7] text-xs font-medium text-[#2B2420] hover:bg-[#FAF6F1] min-h-[40px]"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Cycles CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadDailyLogsCsv(dailyLogs)}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCD2C7] text-xs font-medium text-[#2B2420] hover:bg-[#FAF6F1] min-h-[40px]"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Logs CSV
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#DCD2C7] text-sm font-medium text-[#2B2420] hover:bg-[#FAF6F1] min-h-[42px]"
+              >
+                <Download className="w-4 h-4" />
+                Export JSON backup
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleImportFile}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setImportError('');
+                  fileInputRef.current?.click();
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#DCD2C7] text-sm font-medium text-[#2B2420] hover:bg-[#FAF6F1] min-h-[42px]"
+              >
+                <Upload className="w-4 h-4" />
+                Restore JSON backup
+              </button>
+              {importError && (
+                <p className="text-xs text-[#964555] bg-[#F9EBEF] border border-[#E9CFD6] rounded-lg px-3 py-2">
+                  {importError}
+                </p>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-[#F3ECE3] space-y-2">
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#2B2420] text-white text-sm font-medium hover:bg-[#3F3631] min-h-[44px]"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign out
+              </button>
+
+              {!confirmingReset ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingReset(true)}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#E9CFD6] text-xs font-medium text-[#964555] hover:bg-[#F9EBEF] min-h-[40px]"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Clear all cycles &amp; logs
+                </button>
+              ) : (
+                <div className="p-3 rounded-xl bg-[#F9EBEF] border border-[#E9CFD6] space-y-2.5">
+                  <p className="text-xs text-[#6B2F3B] leading-relaxed">
+                    Are you sure? This permanently erases all cycles, logs, meds, and reminders in your shared space.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setConfirmingReset(false);
+                        await onResetAll();
+                      }}
+                      className="px-3 py-2 rounded-lg bg-[#964555] text-white text-xs font-medium hover:bg-[#7D3846] min-h-[38px]"
+                    >
+                      Confirm clear
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingReset(false)}
+                      className="px-3 py-2 rounded-lg bg-white border border-[#DCD2C7] text-[#2B2420] text-xs font-medium hover:bg-[#FAF6F1] min-h-[38px]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

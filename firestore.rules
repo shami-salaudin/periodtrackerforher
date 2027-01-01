@@ -1,0 +1,814 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Helpers
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function authEmail() {
+      return request.auth != null && request.auth.token.email is string
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapOwnerEmail() {
+      return isVerified() && authEmail() == 'shamimsalaudin@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isOptionalDate(data, key) {
+      return !(key in data) || (data[key] is string && (data[key] == '' || isDateKey(data[key])));
+    }
+
+    function isOptionalStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNum(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isOptionalStringList(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    function isValidTimeHHMM(data, key) {
+      return !(key in data) || (
+        data[key] is string &&
+        (data[key] == '' || (data[key].size() == 5 && data[key].matches('^\\d{2}:\\d{2}$')))
+      );
+    }
+
+    function isValidMemberEmails(list, ownerEmail) {
+      return list is list &&
+        list.size() >= 1 &&
+        list.size() <= 2 &&
+        list[0] is string &&
+        list[0].size() >= 3 &&
+        list[0].size() <= 120 &&
+        (list.size() == 1 || (list[1] is string && list[1].size() >= 3 && list[1].size() <= 120)) &&
+        ownerEmail in list;
+    }
+
+    function isSpaceOwner(spaceId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/spaces/$(spaceId)) &&
+        get(/databases/$(database)/documents/spaces/$(spaceId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isSpaceMember(spaceId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/spaces/$(spaceId)) && (
+          get(/databases/$(database)/documents/spaces/$(spaceId)).data.ownerUid == request.auth.uid ||
+          (authEmail() != '' && authEmail() in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberEmails)
+        );
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidSpaceDoc(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.ownerEmail is string &&
+        data.ownerEmail.size() >= 3 &&
+        data.ownerEmail.size() <= 120 &&
+        isOptionalStr(data, 'partnerEmail', 120) &&
+        isValidMemberEmails(data.memberEmails, data.ownerEmail) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfileFields(data) {
+      return data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.displayName is string &&
+        data.displayName.size() <= 80 &&
+        data.preferredTempUnit in ['C', 'F'] &&
+        data.preferredWaterUnit in ['L', 'oz'] &&
+        data.onboardingCompleted is bool &&
+        data.typicalCycleLength is number &&
+        data.typicalCycleLength >= 15 &&
+        data.typicalCycleLength <= 90 &&
+        data.typicalPeriodLength is number &&
+        data.typicalPeriodLength >= 1 &&
+        data.typicalPeriodLength <= 20 &&
+        data.cycleRegularity in ['very-regular', 'mostly-regular', 'somewhat-irregular', 'very-irregular', 'unsure'] &&
+        data.typicalFlow in ['light', 'moderate', 'heavy', 'varies'] &&
+        isOptionalDate(data, 'lastPeriodStartDate') &&
+        (!('spottingBetweenPeriods' in data) || data.spottingBetweenPeriods in ['never', 'rarely', 'sometimes', 'often']) &&
+        (!('passesClots' in data) || data.passesClots in ['never', 'small', 'moderate', 'large']) &&
+        isOptionalNum(data, 'baselinePainLevel', 0, 10) &&
+        isOptionalStringList(data, 'typicalPainLocations', 12) &&
+        isOptionalNum(data, 'pmsLeadDays', 0, 20) &&
+        isOptionalStr(data, 'baselineMoodShifts', 400) &&
+        isOptionalNum(data, 'baselineSleepHours', 0, 24) &&
+        isOptionalNum(data, 'baselineSleepQuality', 1, 5) &&
+        isOptionalNum(data, 'dailyWaterGoalMl', 250, 8000) &&
+        isOptionalNum(data, 'baselineStressLevel', 1, 5) &&
+        (!('exerciseFrequency' in data) || data.exerciseFrequency in ['rarely', '1-2x', '3-4x', '5+x']) &&
+        isOptionalStr(data, 'caffeineHabits', 80) &&
+        isOptionalStringList(data, 'trackingGoals', 10) &&
+        isOptionalStr(data, 'contraceptionMethod', 80) &&
+        isOptionalDate(data, 'contraceptionStartDate') &&
+        isOptionalStringList(data, 'medicalConditions', 15) &&
+        isOptionalStr(data, 'allergies', 240) &&
+        isOptionalStr(data, 'obgynNotes', 800) &&
+        isOptionalBool(data, 'ovulationTrackingEnabled') &&
+        isOptionalStringList(data, 'usualOvulationSigns', 10) &&
+        isOptionalNum(data, 'baselineBbtC', 34.0, 41.0) &&
+        isOptionalStr(data, 'baselineSkinPatterns', 240) &&
+        isOptionalStr(data, 'baselineCravings', 240) &&
+        isOptionalStr(data, 'baselineDigestion', 240) &&
+        isOptionalStr(data, 'doctorQuestions', 1500) &&
+        isOptionalStr(data, 'partnerName', 60) &&
+        isOptionalStr(data, 'comfortDrink', 80) &&
+        isOptionalStr(data, 'comfortSnack', 120) &&
+        isOptionalStr(data, 'comfortItem', 120) &&
+        isOptionalStr(data, 'comfortNote', 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidUserProfileFields(data);
+    }
+
+    function isValidSpaceProfile(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        isValidUserProfileFields(data);
+    }
+
+    function isValidCycleFields(data) {
+      return data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        isDateKey(data.startDate) &&
+        isOptionalDate(data, 'endDate') &&
+        isOptionalNum(data, 'periodLength', 1, 25) &&
+        data.overallFlow in ['light', 'moderate', 'heavy', 'varies'] &&
+        data.peakPain is number &&
+        data.peakPain >= 0 &&
+        data.peakPain <= 10 &&
+        isOptionalNum(data, 'hardestDay', 1, 20) &&
+        isOptionalDate(data, 'ovulationDate') &&
+        isOptionalStringList(data, 'triggers', 12) &&
+        isOptionalStringList(data, 'remedies', 12) &&
+        isOptionalNum(data, 'remedyEffectiveness', 1, 5) &&
+        isOptionalStr(data, 'notes', 600) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCycleRecord(data, userId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidCycleFields(data);
+    }
+
+    function isValidSpaceCycleRecord(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        isValidCycleFields(data);
+    }
+
+    function isValidDailyLogFields(data, dateKey) {
+      return data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        isDateKey(data.dateKey) &&
+        data.dateKey == dateKey &&
+        data.flow in ['none', 'spotting', 'light', 'medium', 'heavy'] &&
+        isOptionalBool(data, 'clots') &&
+        (!('flowColor' in data) || data.flowColor in ['none', 'bright-red', 'dark-red', 'brown', 'pink']) &&
+        data.painLevel is number &&
+        data.painLevel >= 0 &&
+        data.painLevel <= 10 &&
+        isOptionalStringList(data, 'painLocations', 12) &&
+        isOptionalStringList(data, 'symptoms', 25) &&
+        isOptionalStringList(data, 'moods', 15) &&
+        data.energy is number &&
+        data.energy >= 1 &&
+        data.energy <= 5 &&
+        data.stress is number &&
+        data.stress >= 1 &&
+        data.stress <= 5 &&
+        isOptionalNum(data, 'sleepHours', 0, 24) &&
+        isOptionalNum(data, 'sleepQuality', 1, 5) &&
+        isOptionalNum(data, 'waterMl', 0, 10000) &&
+        isOptionalStr(data, 'exerciseType', 40) &&
+        isOptionalNum(data, 'exerciseMinutes', 0, 600) &&
+        (!('exerciseIntensity' in data) || data.exerciseIntensity in ['none', 'light', 'moderate', 'intense']) &&
+        isOptionalNum(data, 'caffeineCups', 0, 20) &&
+        isOptionalNum(data, 'bbtC', 34.0, 41.0) &&
+        isValidTimeHHMM(data, 'bbtTime') &&
+        (!('cervicalMucus' in data) || data.cervicalMucus in ['none', 'dry', 'sticky', 'creamy', 'watery', 'egg-white']) &&
+        (!('lhTest' in data) || data.lhTest in ['none', 'negative', 'high', 'peak']) &&
+        isOptionalBool(data, 'ovulationPain') &&
+        (!('intimacy' in data) || data.intimacy in ['none', 'protected', 'unprotected']) &&
+        isOptionalNum(data, 'libido', 1, 5) &&
+        isOptionalStringList(data, 'cravings', 12) &&
+        (!('skin' in data) || data.skin in ['none', 'clear', 'glowy', 'dry', 'oily', 'breakout']) &&
+        isOptionalStringList(data, 'digestion', 12) &&
+        isOptionalStringList(data, 'medicationsTaken', 25) &&
+        isOptionalStr(data, 'notes', 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyLog(data, userId, dateKey) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidDailyLogFields(data, dateKey);
+    }
+
+    function isValidSpaceDailyLog(data, spaceId, dateKey) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        isValidDailyLogFields(data, dateKey);
+    }
+
+    function isValidMedicationFields(data) {
+      return data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        data.category in ['medication', 'supplement', 'contraceptive'] &&
+        isOptionalStr(data, 'dosage', 60) &&
+        data.frequency is string &&
+        data.frequency.size() >= 1 &&
+        data.frequency.size() <= 60 &&
+        isValidTimeHHMM(data, 'reminderTime') &&
+        data.active is bool &&
+        isOptionalStr(data, 'notes', 240) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMedication(data, userId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidMedicationFields(data);
+    }
+
+    function isValidSpaceMedication(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        isValidMedicationFields(data);
+    }
+
+    function isValidReminderFields(data) {
+      return data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 100 &&
+        data.category in ['period', 'fertile', 'bbt', 'hydration', 'medication', 'self-care'] &&
+        data.trigger in ['daily', 'days-before-period', 'phase'] &&
+        isOptionalNum(data, 'offsetDays', 0, 14) &&
+        (!('targetPhase' in data) || data.targetPhase in ['any', 'menstrual', 'follicular', 'ovulatory', 'luteal']) &&
+        isValidTimeHHMM(data, 'timeOfDay') &&
+        data.enabled is bool &&
+        isOptionalStr(data, 'notes', 240) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, userId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidReminderFields(data);
+    }
+
+    function isValidSpaceReminder(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        isValidReminderFields(data);
+    }
+
+    // ---------------------------------------------------------
+    // Private 2-Person Shared Space (Owner + Single Invited Partner)
+    // ---------------------------------------------------------
+    match /spaces/{spaceId} {
+      allow get: if isValidId(spaceId) && isVerified() && (
+        (resource == null && spaceId == 'thuli-shamim-nivedha' && isBootstrapOwnerEmail()) ||
+        (resource != null && (
+          request.auth.uid == resource.data.ownerUid ||
+          (authEmail() != '' && authEmail() in resource.data.memberEmails)
+        ))
+      );
+      allow list: if false;
+
+      allow create: if isBootstrapOwnerEmail() &&
+        isValidId(spaceId) &&
+        spaceId == 'thuli-shamim-nivedha' &&
+        incoming().keys().hasAll(['spaceId', 'ownerUid', 'ownerEmail', 'memberEmails', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['spaceId', 'ownerUid', 'ownerEmail', 'partnerEmail', 'memberEmails', 'createdAt', 'updatedAt']) &&
+        isValidSpaceDoc(incoming(), spaceId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().ownerEmail == authEmail() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(spaceId) &&
+        isValidSpaceDoc(incoming(), spaceId) &&
+        request.auth.uid == existing().ownerUid &&
+        incoming().spaceId == existing().spaceId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().ownerEmail == existing().ownerEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['partnerEmail', 'memberEmails', 'updatedAt']);
+
+      allow delete: if isVerified() &&
+        isValidId(spaceId) &&
+        request.auth.uid == existing().ownerUid;
+
+      // Subcollection: Shared Baseline Profile ('baseline')
+      match /profile/{docId} {
+        allow get: if isValidId(spaceId) && docId == 'baseline' && isSpaceMember(spaceId);
+        allow list: if false;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          docId == 'baseline' &&
+          incoming().keys().hasAll([
+            'spaceId', 'ownerId', 'displayName', 'preferredTempUnit', 'preferredWaterUnit',
+            'onboardingCompleted', 'typicalCycleLength', 'typicalPeriodLength',
+            'cycleRegularity', 'typicalFlow', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'spaceId', 'ownerId', 'displayName', 'preferredTempUnit', 'preferredWaterUnit',
+            'onboardingCompleted', 'lastPeriodStartDate', 'typicalCycleLength',
+            'typicalPeriodLength', 'cycleRegularity', 'typicalFlow',
+            'spottingBetweenPeriods', 'passesClots', 'baselinePainLevel',
+            'typicalPainLocations', 'pmsLeadDays', 'baselineMoodShifts',
+            'baselineSleepHours', 'baselineSleepQuality', 'dailyWaterGoalMl',
+            'baselineStressLevel', 'exerciseFrequency', 'caffeineHabits',
+            'trackingGoals', 'contraceptionMethod', 'contraceptionStartDate',
+            'medicalConditions', 'allergies', 'obgynNotes',
+            'ovulationTrackingEnabled', 'usualOvulationSigns', 'baselineBbtC',
+            'baselineSkinPatterns', 'baselineCravings', 'baselineDigestion',
+            'doctorQuestions', 'partnerName', 'comfortDrink', 'comfortSnack',
+            'comfortItem', 'comfortNote', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidSpaceProfile(incoming(), spaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          docId == 'baseline' &&
+          isValidSpaceProfile(incoming(), spaceId) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'preferredTempUnit', 'preferredWaterUnit',
+            'onboardingCompleted', 'lastPeriodStartDate', 'typicalCycleLength',
+            'typicalPeriodLength', 'cycleRegularity', 'typicalFlow',
+            'spottingBetweenPeriods', 'passesClots', 'baselinePainLevel',
+            'typicalPainLocations', 'pmsLeadDays', 'baselineMoodShifts',
+            'baselineSleepHours', 'baselineSleepQuality', 'dailyWaterGoalMl',
+            'baselineStressLevel', 'exerciseFrequency', 'caffeineHabits',
+            'trackingGoals', 'contraceptionMethod', 'contraceptionStartDate',
+            'medicalConditions', 'allergies', 'obgynNotes',
+            'ovulationTrackingEnabled', 'usualOvulationSigns', 'baselineBbtC',
+            'baselineSkinPatterns', 'baselineCravings', 'baselineDigestion',
+            'doctorQuestions', 'partnerName', 'comfortDrink', 'comfortSnack',
+            'comfortItem', 'comfortNote', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(spaceId) && docId == 'baseline' && isSpaceOwner(spaceId);
+      }
+
+      // Subcollection: Cycles
+      match /cycles/{cycleId} {
+        allow get: if isValidId(spaceId) && isValidId(cycleId) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(cycleId) &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'startDate', 'overallFlow', 'peakPain', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'spaceId', 'ownerId', 'startDate', 'endDate', 'periodLength', 'overallFlow',
+            'peakPain', 'hardestDay', 'ovulationDate', 'triggers', 'remedies',
+            'remedyEffectiveness', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidSpaceCycleRecord(incoming(), spaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(cycleId) &&
+          isValidSpaceCycleRecord(incoming(), spaceId) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'startDate', 'endDate', 'periodLength', 'overallFlow',
+            'peakPain', 'hardestDay', 'ovulationDate', 'triggers', 'remedies',
+            'remedyEffectiveness', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(spaceId) && isValidId(cycleId) && isSpaceMember(spaceId);
+      }
+
+      // Subcollection: Daily Logs
+      match /dailyLogs/{dateKey} {
+        allow get: if isValidId(spaceId) && isDateKey(dateKey) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isDateKey(dateKey) &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'dateKey', 'flow', 'painLevel', 'energy', 'stress', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'spaceId', 'ownerId', 'dateKey', 'flow', 'clots', 'flowColor', 'painLevel',
+            'painLocations', 'symptoms', 'moods', 'energy', 'stress',
+            'sleepHours', 'sleepQuality', 'waterMl', 'exerciseType',
+            'exerciseMinutes', 'exerciseIntensity', 'caffeineCups', 'bbtC',
+            'bbtTime', 'cervicalMucus', 'lhTest', 'ovulationPain', 'intimacy',
+            'libido', 'cravings', 'skin', 'digestion', 'medicationsTaken',
+            'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidSpaceDailyLog(incoming(), spaceId, dateKey) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          isDateKey(dateKey) &&
+          isValidSpaceDailyLog(incoming(), spaceId, dateKey) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'flow', 'clots', 'flowColor', 'painLevel', 'painLocations',
+            'symptoms', 'moods', 'energy', 'stress', 'sleepHours',
+            'sleepQuality', 'waterMl', 'exerciseType', 'exerciseMinutes',
+            'exerciseIntensity', 'caffeineCups', 'bbtC', 'bbtTime',
+            'cervicalMucus', 'lhTest', 'ovulationPain', 'intimacy',
+            'libido', 'cravings', 'skin', 'digestion', 'medicationsTaken',
+            'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(spaceId) && isDateKey(dateKey) && isSpaceMember(spaceId);
+      }
+
+      // Subcollection: Medications
+      match /medications/{medId} {
+        allow get: if isValidId(spaceId) && isValidId(medId) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(medId) &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'name', 'category', 'frequency', 'active', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'spaceId', 'ownerId', 'name', 'category', 'dosage', 'frequency',
+            'reminderTime', 'active', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidSpaceMedication(incoming(), spaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(medId) &&
+          isValidSpaceMedication(incoming(), spaceId) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'dosage', 'frequency',
+            'reminderTime', 'active', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(spaceId) && isValidId(medId) && isSpaceMember(spaceId);
+      }
+
+      // Subcollection: Reminders
+      match /reminders/{reminderId} {
+        allow get: if isValidId(spaceId) && isValidId(reminderId) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(reminderId) &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'title', 'category', 'trigger', 'timeOfDay', 'enabled', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'spaceId', 'ownerId', 'title', 'category', 'trigger', 'offsetDays',
+            'targetPhase', 'timeOfDay', 'enabled', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidSpaceReminder(incoming(), spaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(reminderId) &&
+          isValidSpaceReminder(incoming(), spaceId) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'trigger', 'offsetDays',
+            'targetPhase', 'timeOfDay', 'enabled', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(spaceId) && isValidId(reminderId) && isSpaceMember(spaceId);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Legacy Single-User Private Paths (Preserved)
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().keys().hasAll([
+          'ownerId', 'displayName', 'preferredTempUnit', 'preferredWaterUnit',
+          'onboardingCompleted', 'typicalCycleLength', 'typicalPeriodLength',
+          'cycleRegularity', 'typicalFlow', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'preferredTempUnit', 'preferredWaterUnit',
+          'onboardingCompleted', 'lastPeriodStartDate', 'typicalCycleLength',
+          'typicalPeriodLength', 'cycleRegularity', 'typicalFlow',
+          'spottingBetweenPeriods', 'passesClots', 'baselinePainLevel',
+          'typicalPainLocations', 'pmsLeadDays', 'baselineMoodShifts',
+          'baselineSleepHours', 'baselineSleepQuality', 'dailyWaterGoalMl',
+          'baselineStressLevel', 'exerciseFrequency', 'caffeineHabits',
+          'trackingGoals', 'contraceptionMethod', 'contraceptionStartDate',
+          'medicalConditions', 'allergies', 'obgynNotes',
+          'ovulationTrackingEnabled', 'usualOvulationSigns', 'baselineBbtC',
+          'baselineSkinPatterns', 'baselineCravings', 'baselineDigestion',
+          'doctorQuestions', 'partnerName', 'comfortDrink', 'comfortSnack',
+          'comfortItem', 'comfortNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'preferredTempUnit', 'preferredWaterUnit',
+          'onboardingCompleted', 'lastPeriodStartDate', 'typicalCycleLength',
+          'typicalPeriodLength', 'cycleRegularity', 'typicalFlow',
+          'spottingBetweenPeriods', 'passesClots', 'baselinePainLevel',
+          'typicalPainLocations', 'pmsLeadDays', 'baselineMoodShifts',
+          'baselineSleepHours', 'baselineSleepQuality', 'dailyWaterGoalMl',
+          'baselineStressLevel', 'exerciseFrequency', 'caffeineHabits',
+          'trackingGoals', 'contraceptionMethod', 'contraceptionStartDate',
+          'medicalConditions', 'allergies', 'obgynNotes',
+          'ovulationTrackingEnabled', 'usualOvulationSigns', 'baselineBbtC',
+          'baselineSkinPatterns', 'baselineCravings', 'baselineDigestion',
+          'doctorQuestions', 'partnerName', 'comfortDrink', 'comfortSnack',
+          'comfortItem', 'comfortNote', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+
+      match /cycles/{cycleId} {
+        allow get: if isValidId(userId) && isValidId(cycleId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(cycleId) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          incoming().keys().hasAll(['ownerId', 'startDate', 'overallFlow', 'peakPain', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'startDate', 'endDate', 'periodLength', 'overallFlow',
+            'peakPain', 'hardestDay', 'ovulationDate', 'triggers', 'remedies',
+            'remedyEffectiveness', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidCycleRecord(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(cycleId) &&
+          isOwner(userId) &&
+          isValidCycleRecord(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'startDate', 'endDate', 'periodLength', 'overallFlow',
+            'peakPain', 'hardestDay', 'ovulationDate', 'triggers', 'remedies',
+            'remedyEffectiveness', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(cycleId) && isOwner(userId);
+      }
+
+      match /dailyLogs/{dateKey} {
+        allow get: if isValidId(userId) && isDateKey(dateKey) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isDateKey(dateKey) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          incoming().keys().hasAll(['ownerId', 'dateKey', 'flow', 'painLevel', 'energy', 'stress', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'dateKey', 'flow', 'clots', 'flowColor', 'painLevel',
+            'painLocations', 'symptoms', 'moods', 'energy', 'stress',
+            'sleepHours', 'sleepQuality', 'waterMl', 'exerciseType',
+            'exerciseMinutes', 'exerciseIntensity', 'caffeineCups', 'bbtC',
+            'bbtTime', 'cervicalMucus', 'lhTest', 'ovulationPain', 'intimacy',
+            'libido', 'cravings', 'skin', 'digestion', 'medicationsTaken',
+            'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidDailyLog(incoming(), userId, dateKey) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isDateKey(dateKey) &&
+          isOwner(userId) &&
+          isValidDailyLog(incoming(), userId, dateKey) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'flow', 'clots', 'flowColor', 'painLevel', 'painLocations',
+            'symptoms', 'moods', 'energy', 'stress', 'sleepHours',
+            'sleepQuality', 'waterMl', 'exerciseType', 'exerciseMinutes',
+            'exerciseIntensity', 'caffeineCups', 'bbtC', 'bbtTime',
+            'cervicalMucus', 'lhTest', 'ovulationPain', 'intimacy',
+            'libido', 'cravings', 'skin', 'digestion', 'medicationsTaken',
+            'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified() && isValidId(userId) && isDateKey(dateKey) && isOwner(userId);
+      }
+
+      match /medications/{medId} {
+        allow get: if isValidId(userId) && isValidId(medId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(medId) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          incoming().keys().hasAll(['ownerId', 'name', 'category', 'frequency', 'active', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'name', 'category', 'dosage', 'frequency',
+            'reminderTime', 'active', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidMedication(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(medId) &&
+          isOwner(userId) &&
+          isValidMedication(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'dosage', 'frequency',
+            'reminderTime', 'active', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(medId) && isOwner(userId);
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isValidId(userId) && isValidId(reminderId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(reminderId) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          incoming().keys().hasAll(['ownerId', 'title', 'category', 'trigger', 'timeOfDay', 'enabled', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'title', 'category', 'trigger', 'offsetDays',
+            'targetPhase', 'timeOfDay', 'enabled', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidReminder(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(reminderId) &&
+          isOwner(userId) &&
+          isValidReminder(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'trigger', 'offsetDays',
+            'targetPhase', 'timeOfDay', 'enabled', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(reminderId) && isOwner(userId);
+      }
+    }
+  }
+}

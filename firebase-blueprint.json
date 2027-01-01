@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "SpaceDoc": {
+      "title": "SpaceDoc",
+      "description": "Private 2-person Thuli workspace controlling exact authorized email access (owner + optional partner).",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "maxLength": 120 },
+        "partnerEmail": { "type": "string", "maxLength": 120 },
+        "memberEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "ownerUid", "ownerEmail", "memberEmails", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Health baseline profile, questionnaire answers, doctor notes, and partner comfort preferences.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "preferredTempUnit": { "type": "string", "enum": ["C", "F"] },
+        "preferredWaterUnit": { "type": "string", "enum": ["L", "oz"] },
+        "onboardingCompleted": { "type": "boolean" },
+        "lastPeriodStartDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "typicalCycleLength": { "type": "number" },
+        "typicalPeriodLength": { "type": "number" },
+        "cycleRegularity": { "type": "string", "enum": ["very-regular", "mostly-regular", "somewhat-irregular", "very-irregular", "unsure"] },
+        "typicalFlow": { "type": "string", "enum": ["light", "moderate", "heavy", "varies"] },
+        "spottingBetweenPeriods": { "type": "string", "enum": ["never", "rarely", "sometimes", "often"] },
+        "passesClots": { "type": "string", "enum": ["never", "small", "moderate", "large"] },
+        "baselinePainLevel": { "type": "number" },
+        "typicalPainLocations": { "type": "array" },
+        "pmsLeadDays": { "type": "number" },
+        "baselineMoodShifts": { "type": "string", "maxLength": 400 },
+        "baselineSleepHours": { "type": "number" },
+        "baselineSleepQuality": { "type": "number" },
+        "dailyWaterGoalMl": { "type": "number" },
+        "baselineStressLevel": { "type": "number" },
+        "exerciseFrequency": { "type": "string", "enum": ["rarely", "1-2x", "3-4x", "5+x"] },
+        "caffeineHabits": { "type": "string", "maxLength": 80 },
+        "trackingGoals": { "type": "array" },
+        "contraceptionMethod": { "type": "string", "maxLength": 80 },
+        "contraceptionStartDate": { "type": "string", "maxLength": 10 },
+        "medicalConditions": { "type": "array" },
+        "allergies": { "type": "string", "maxLength": 240 },
+        "obgynNotes": { "type": "string", "maxLength": 800 },
+        "ovulationTrackingEnabled": { "type": "boolean" },
+        "usualOvulationSigns": { "type": "array" },
+        "baselineBbtC": { "type": "number" },
+        "baselineSkinPatterns": { "type": "string", "maxLength": 240 },
+        "baselineCravings": { "type": "string", "maxLength": 240 },
+        "baselineDigestion": { "type": "string", "maxLength": 240 },
+        "doctorQuestions": { "type": "string", "maxLength": 1500 },
+        "partnerName": { "type": "string", "maxLength": 60 },
+        "comfortDrink": { "type": "string", "maxLength": 80 },
+        "comfortSnack": { "type": "string", "maxLength": 120 },
+        "comfortItem": { "type": "string", "maxLength": 120 },
+        "comfortNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "preferredTempUnit",
+        "preferredWaterUnit",
+        "onboardingCompleted",
+        "typicalCycleLength",
+        "typicalPeriodLength",
+        "cycleRegularity",
+        "typicalFlow",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CycleRecord": {
+      "title": "CycleRecord",
+      "description": "Individual recorded menstrual cycle and period summary.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "startDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "maxLength": 10 },
+        "periodLength": { "type": "number" },
+        "overallFlow": { "type": "string", "enum": ["light", "moderate", "heavy", "varies"] },
+        "peakPain": { "type": "number" },
+        "hardestDay": { "type": "number" },
+        "ovulationDate": { "type": "string", "maxLength": 10 },
+        "triggers": { "type": "array" },
+        "remedies": { "type": "array" },
+        "remedyEffectiveness": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "startDate", "overallFlow", "peakPain", "createdAt", "updatedAt"]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "Comprehensive daily health entry covering all six tracking domains.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "flow": { "type": "string", "enum": ["none", "spotting", "light", "medium", "heavy"] },
+        "clots": { "type": "boolean" },
+        "flowColor": { "type": "string", "enum": ["none", "bright-red", "dark-red", "brown", "pink"] },
+        "painLevel": { "type": "number" },
+        "painLocations": { "type": "array" },
+        "symptoms": { "type": "array" },
+        "moods": { "type": "array" },
+        "energy": { "type": "number" },
+        "stress": { "type": "number" },
+        "sleepHours": { "type": "number" },
+        "sleepQuality": { "type": "number" },
+        "waterMl": { "type": "number" },
+        "exerciseType": { "type": "string", "maxLength": 40 },
+        "exerciseMinutes": { "type": "number" },
+        "exerciseIntensity": { "type": "string", "enum": ["none", "light", "moderate", "intense"] },
+        "caffeineCups": { "type": "number" },
+        "bbtC": { "type": "number" },
+        "bbtTime": { "type": "string", "maxLength": 5 },
+        "cervicalMucus": { "type": "string", "enum": ["none", "dry", "sticky", "creamy", "watery", "egg-white"] },
+        "lhTest": { "type": "string", "enum": ["none", "negative", "high", "peak"] },
+        "ovulationPain": { "type": "boolean" },
+        "intimacy": { "type": "string", "enum": ["none", "protected", "unprotected"] },
+        "libido": { "type": "number" },
+        "cravings": { "type": "array" },
+        "skin": { "type": "string", "enum": ["none", "clear", "glowy", "dry", "oily", "breakout"] },
+        "digestion": { "type": "array" },
+        "medicationsTaken": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dateKey", "flow", "painLevel", "energy", "stress", "createdAt", "updatedAt"]
+    },
+    "MedicationItem": {
+      "title": "MedicationItem",
+      "description": "Medication, supplement, or contraceptive entry for daily check-offs and doctor report.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "enum": ["medication", "supplement", "contraceptive"] },
+        "dosage": { "type": "string", "maxLength": 60 },
+        "frequency": { "type": "string", "maxLength": 60 },
+        "reminderTime": { "type": "string", "maxLength": 5 },
+        "active": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "frequency", "active", "createdAt", "updatedAt"]
+    },
+    "ReminderItem": {
+      "title": "ReminderItem",
+      "description": "Custom cycle-phase or daily wellness reminder.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["period", "fertile", "bbt", "hydration", "medication", "self-care"] },
+        "trigger": { "type": "string", "enum": ["daily", "days-before-period", "phase"] },
+        "offsetDays": { "type": "number" },
+        "targetPhase": { "type": "string", "enum": ["any", "menstrual", "follicular", "ovulatory", "luteal"] },
+        "timeOfDay": { "type": "string", "maxLength": 5 },
+        "enabled": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "trigger", "timeOfDay", "enabled", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/spaces/{spaceId}": {
+      "schema": { "$ref": "#/entities/SpaceDoc" },
+      "description": "Private 2-person workspace document enforcing owner + single invited partner email allowlist."
+    },
+    "/spaces/{spaceId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Shared baseline health profile document ('baseline') inside the 2-person space."
+    },
+    "/spaces/{spaceId}/cycles/{cycleId}": {
+      "schema": { "$ref": "#/entities/CycleRecord" },
+      "description": "Recorded menstrual cycles inside the private 2-person space."
+    },
+    "/spaces/{spaceId}/dailyLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "Daily health logs keyed by YYYY-MM-DD inside the private 2-person space."
+    },
+    "/spaces/{spaceId}/medications/{medId}": {
+      "schema": { "$ref": "#/entities/MedicationItem" },
+      "description": "Medications, supplements, and contraceptives inside the private 2-person space."
+    },
+    "/spaces/{spaceId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderItem" },
+      "description": "Custom reminders inside the private 2-person space."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Legacy single-user private baseline profile strictly scoped to userId."
+    },
+    "/users/{userId}/cycles/{cycleId}": {
+      "schema": { "$ref": "#/entities/CycleRecord" },
+      "description": "Legacy single-user recorded menstrual cycles strictly scoped to userId."
+    },
+    "/users/{userId}/dailyLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "Legacy single-user daily health logs strictly scoped to userId."
+    },
+    "/users/{userId}/medications/{medId}": {
+      "schema": { "$ref": "#/entities/MedicationItem" },
+      "description": "Legacy single-user medications strictly scoped to userId."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderItem" },
+      "description": "Legacy single-user reminders strictly scoped to userId."
+    }
+  }
+}
