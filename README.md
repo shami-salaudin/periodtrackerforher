@@ -134,7 +134,7 @@ In `firestore.rules` (only inside **your own** Firebase Console → Firestore �
 
 ### 3. Connect Your Own Free Firebase Project
 
-1. Copy `firebase-applet-config.example.json` to `firebase-applet-config.json` and paste your Firebase web app config (plus your Firestore database ID).
+1. Paste your Firebase Web App config into `.env.local` (and **Vercel → Environment Variables**) using the `VITE_FIREBASE_*` keys in [`.env.example`](.env.example) — or copy `firebase-applet-config.example.json` to `firebase-applet-config.json` locally (gitignored automatically).
 2. In **Firebase Console → Authentication**, enable **Google** and **Email/Password**.
 3. Create a **Cloud Firestore** database and deploy `firestore.rules`.
 

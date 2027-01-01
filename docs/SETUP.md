@@ -28,7 +28,7 @@ npm install
 1. Open [Firebase Console](https://console.firebase.google.com) and click **Add project**.
 2. Disable Google Analytics if you want zero third-party telemetry.
 3. Inside your new project, register a **Web app** (`</>`) and copy its config.
-4. Copy `firebase-applet-config.example.json` to `firebase-applet-config.json` and paste your values:
+4. Add those Firebase Web App values to `.env.local` (and **Vercel → Project Settings → Environment Variables**) using the `VITE_FIREBASE_*` keys in `.env.example`, **or** for local-only dev copy `firebase-applet-config.example.json` to `firebase-applet-config.json` (both are gitignored automatically so GitHub never flags your API key):
 
 ```json
 {
