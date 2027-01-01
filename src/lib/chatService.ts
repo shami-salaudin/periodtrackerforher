@@ -17,8 +17,8 @@ import { db, handleFirestoreError, OperationType } from './firebase';
 
 export const ACTIVE_CALL_ID = 'active';
 
-export const ICE_SERVERS: RTCConfiguration = {
-  iceServers: [
+function buildIceServers(): RTCIceServer[] {
+  const servers: RTCIceServer[] = [
     {
       urls: [
         'stun:stun.l.google.com:19302',
@@ -26,8 +26,27 @@ export const ICE_SERVERS: RTCConfiguration = {
         'stun:stun2.l.google.com:19302',
       ],
     },
-  ],
+  ];
+  const turnUrl = (import.meta.env.VITE_TURN_URL || '').trim();
+  const turnUser = (import.meta.env.VITE_TURN_USERNAME || '').trim();
+  const turnCred = (import.meta.env.VITE_TURN_CREDENTIAL || '').trim();
+  if (turnUrl) {
+    servers.push({
+      urls: turnUrl.split(',').map((u: string) => u.trim()).filter(Boolean),
+      username: turnUser || undefined,
+      credential: turnCred || undefined,
+    });
+  }
+  return servers;
+}
+
+export const ICE_SERVERS: RTCConfiguration = {
+  iceServers: buildIceServers(),
 };
+
+export const hasTurnRelayConfigured = Boolean((import.meta.env.VITE_TURN_URL || '').trim());
+
+export type MessageKind = 'text' | 'voice' | 'photo' | 'pulse' | 'care';
 
 export interface ChatMessage {
   id: string;
@@ -36,8 +55,25 @@ export interface ChatMessage {
   senderEmail: string;
   senderName: string;
   text: string;
+  kind?: MessageKind;
+  mediaData?: string;
+  mediaDurationSec?: number;
+  viewOnce?: boolean;
+  viewedBy?: string[];
+  replyToId?: string;
+  replyPreview?: string;
+  reactions?: Record<string, string>;
   readBy?: string[];
   createdAt?: Timestamp | null;
+}
+
+export interface TypingPresence {
+  spaceId: string;
+  ownerId: string;
+  displayName?: string;
+  isTyping?: boolean;
+  typingUntilMs?: number;
+  updatedAt?: Timestamp | null;
 }
 
 export interface SdpPayload {
@@ -86,28 +122,95 @@ export function subscribeMessages(
   );
 }
 
+export interface SendMessageOptions {
+  kind?: MessageKind;
+  mediaData?: string;
+  mediaDurationSec?: number;
+  viewOnce?: boolean;
+  replyToId?: string;
+  replyPreview?: string;
+}
+
 export async function sendChatMessage(
   spaceId: string,
   user: User,
   senderName: string,
   rawText: string,
+  options: SendMessageOptions = {},
 ): Promise<void> {
   const text = rawText.trim().slice(0, 1200);
   if (!text) return;
   const id = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const path = `spaces/${spaceId}/messages/${id}`;
+
+  const payload: Record<string, unknown> = {
+    spaceId,
+    ownerId: user.uid,
+    senderEmail: (user.email || '').trim().toLowerCase(),
+    senderName: senderName.trim().slice(0, 60) || 'Love',
+    text,
+    kind: options.kind || 'text',
+    readBy: [user.uid],
+    createdAt: serverTimestamp(),
+  };
+
+  if (options.mediaData && options.mediaData.length <= 450000) {
+    payload.mediaData = options.mediaData;
+  }
+  if (typeof options.mediaDurationSec === 'number') {
+    payload.mediaDurationSec = Math.max(0, Math.min(120, Math.round(options.mediaDurationSec)));
+  }
+  if (options.viewOnce) {
+    payload.viewOnce = true;
+    payload.viewedBy = [user.uid];
+  }
+  if (options.replyToId) {
+    payload.replyToId = options.replyToId.slice(0, 128);
+  }
+  if (options.replyPreview) {
+    payload.replyPreview = options.replyPreview.slice(0, 160);
+  }
+
   try {
-    await setDoc(doc(db, 'spaces', spaceId, 'messages', id), {
-      spaceId,
-      ownerId: user.uid,
-      senderEmail: (user.email || '').trim().toLowerCase(),
-      senderName: senderName.trim().slice(0, 60) || 'Love',
-      text,
-      readBy: [user.uid],
-      createdAt: serverTimestamp(),
-    });
+    await setDoc(doc(db, 'spaces', spaceId, 'messages', id), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function toggleMessageReaction(
+  spaceId: string,
+  message: ChatMessage,
+  uid: string,
+  emoji: string,
+): Promise<void> {
+  const current = { ...(message.reactions || {}) };
+  if (current[uid] === emoji) {
+    delete current[uid];
+  } else {
+    current[uid] = emoji;
+  }
+  try {
+    await updateDoc(doc(db, 'spaces', spaceId, 'messages', message.id), {
+      reactions: current,
+    });
+  } catch {
+    // Non-fatal reaction update
+  }
+}
+
+export async function markViewOnceOpened(
+  spaceId: string,
+  message: ChatMessage,
+  uid: string,
+): Promise<void> {
+  const nextViewed = Array.from(new Set([...(message.viewedBy || []), uid])).slice(0, 2);
+  try {
+    await updateDoc(doc(db, 'spaces', spaceId, 'messages', message.id), {
+      viewedBy: nextViewed,
+    });
+  } catch {
+    // Ignore non-fatal view-once ack error
   }
 }
 
@@ -137,6 +240,49 @@ export async function deleteChatMessage(spaceId: string, messageId: string): Pro
     await deleteDoc(doc(db, 'spaces', spaceId, 'messages', messageId));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export function subscribePresence(
+  spaceId: string,
+  onUpdate: (items: TypingPresence[]) => void,
+): () => void {
+  const path = `spaces/${spaceId}/presence`;
+  const q = query(collection(db, path), where('spaceId', '==', spaceId), limit(4));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: TypingPresence[] = [];
+      snap.forEach((d) => items.push(d.data() as TypingPresence));
+      onUpdate(items);
+    },
+    () => {
+      // Ignore transient listener errors
+    },
+  );
+}
+
+export async function setTypingStatus(
+  spaceId: string,
+  uid: string,
+  displayName: string,
+  isTyping: boolean,
+): Promise<void> {
+  try {
+    await setDoc(
+      doc(db, 'spaces', spaceId, 'presence', uid),
+      {
+        spaceId,
+        ownerId: uid,
+        displayName: displayName.slice(0, 60),
+        isTyping,
+        typingUntilMs: isTyping ? Date.now() + 6000 : 0,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    );
+  } catch {
+    // Non-fatal typing indicator write
   }
 }
 

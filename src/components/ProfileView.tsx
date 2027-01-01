@@ -1,10 +1,20 @@
 import { ChangeEvent, FormEvent, useRef, useState } from 'react';
-import { CalendarPlus, Download, Edit3, LogOut, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
+import { Bell, CalendarPlus, Download, Edit3, Globe, Lock, LogOut, PhoneCall, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
 import { CycleSnapshot } from '../lib/analytics';
+import { hasTurnRelayConfigured } from '../lib/chatService';
 import { downloadCyclesCsv, downloadDailyLogsCsv, downloadForecastIcs, downloadJsonBackup } from '../lib/exports';
+import { AppLang } from '../lib/i18n';
 import { ThuliStore } from '../lib/localStore';
+import {
+  getNotificationPref,
+  isNotificationSupported,
+  requestNotificationPermission,
+  setNotificationPref,
+} from '../lib/notifications';
 import { SpaceDoc } from '../lib/spaceService';
 import { CycleRecord, DailyLog, MedicationItem, ReminderItem, UserProfile } from '../types/health';
+import { clearPinLock, getPinAutoLock, hasPinLock, savePinLock, setPinAutoLock } from './PinLockScreen';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface ProfileViewProps {
   profile: UserProfile;
@@ -12,6 +22,8 @@ interface ProfileViewProps {
   space: SpaceDoc;
   userEmail: string;
   isOwner: boolean;
+  lang: AppLang;
+  onChangeLang: (lang: AppLang) => void;
   cycles: CycleRecord[];
   dailyLogs: Record<string, DailyLog>;
   medications: MedicationItem[];
@@ -30,6 +42,8 @@ export function ProfileView({
   space,
   userEmail,
   isOwner,
+  lang,
+  onChangeLang,
   cycles,
   dailyLogs,
   medications,
@@ -47,6 +61,48 @@ export function ProfileView({
   const [partnerDraft, setPartnerDraft] = useState(space.partnerEmail || '');
   const [partnerSaving, setPartnerSaving] = useState(false);
   const [partnerMsg, setPartnerMsg] = useState('');
+
+  // Device PIN Lock & Notification preferences
+  const [pinEnabled, setPinEnabled] = useState(() => hasPinLock());
+  const [pinDraft, setPinDraft] = useState('');
+  const [pinMsg, setPinMsg] = useState('');
+  const [autoLock, setAutoLock] = useState(() => getPinAutoLock());
+  const [notifEnabled, setNotifEnabled] = useState(() => getNotificationPref());
+  const [notifMsg, setNotifMsg] = useState('');
+
+  const handleSavePin = async (e: FormEvent) => {
+    e.preventDefault();
+    setPinMsg('');
+    if (!/^\d{4}$/.test(pinDraft)) {
+      setPinMsg('Enter exactly 4 digits.');
+      return;
+    }
+    await savePinLock(pinDraft);
+    setPinEnabled(true);
+    setPinDraft('');
+    setPinMsg('4-digit passcode saved on this device.');
+  };
+
+  const handleToggleNotifications = async () => {
+    setNotifMsg('');
+    if (!isNotificationSupported()) {
+      setNotifMsg('Notifications are not supported in this browser.');
+      return;
+    }
+    if (notifEnabled) {
+      setNotificationPref(false);
+      setNotifEnabled(false);
+      setNotifMsg('Alerts paused on this device.');
+      return;
+    }
+    const perm = await requestNotificationPermission();
+    if (perm === 'granted') {
+      setNotifEnabled(true);
+      setNotifMsg('Alerts enabled for calls, messages, and care signals.');
+    } else {
+      setNotifMsg('Permission blocked. Allow notifications in your browser settings.');
+    }
+  };
 
   const handleExportJson = () => {
     downloadJsonBackup({ profile, cycles, dailyLogs, medications, reminders });
@@ -272,8 +328,133 @@ export function ProfileView({
           </div>
         </section>
 
-        {/* Units, Export & Privacy Controls */}
+        {/* Units, Language, PIN, App Install, Export & Privacy Controls */}
         <aside className="lg:col-span-4 space-y-5">
+          {/* Install Native App Card */}
+          <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-3">
+            <h2 className="font-display text-lg text-[#2B2420]">Install on phone</h2>
+            <p className="text-xs text-[#6B5F56] leading-relaxed">
+              Add Thuli to your home screen for full-screen native use and offline access.
+            </p>
+            <PWAInstallButton variant="card" />
+          </div>
+
+          {/* Language Toggle */}
+          <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-3">
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[#B85D6E]" />
+              <h2 className="font-display text-lg text-[#2B2420]">Language</h2>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onChangeLang('en')}
+                className={`rounded-xl border text-sm font-medium min-h-[42px] ${
+                  lang === 'en'
+                    ? 'bg-[#F9EBEF] border-[#B85D6E] text-[#964555]'
+                    : 'bg-white border-[#E8DFD5] text-[#6B5F56]'
+                }`}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLang('ta')}
+                className={`rounded-xl border text-sm font-medium font-tamil min-h-[42px] ${
+                  lang === 'ta'
+                    ? 'bg-[#F9EBEF] border-[#B85D6E] text-[#964555]'
+                    : 'bg-white border-[#E8DFD5] text-[#6B5F56]'
+                }`}
+              >
+                தமிழ்
+              </button>
+            </div>
+          </div>
+
+          {/* Discreet 4-Digit App PIN Lock */}
+          <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-3">
+            <div className="flex items-center gap-2">
+              <Lock className="w-4 h-4 text-[#6E506B]" />
+              <h2 className="font-display text-lg text-[#2B2420]">App passcode lock</h2>
+            </div>
+            <p className="text-xs text-[#6B5F56] leading-relaxed">
+              Protect her logs and your private chat with a 4-digit PIN on this device.
+            </p>
+            <form onSubmit={(e) => void handleSavePin(e)} className="flex gap-2">
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={pinDraft}
+                onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder={pinEnabled ? 'New 4 digits' : 'Set 4 digits'}
+                className="flex-1 px-3 py-2 rounded-xl border border-[#DCD2C7] text-sm font-mono-nums tracking-widest bg-[#FAF6F1]/50 min-h-[40px]"
+              />
+              <button
+                type="submit"
+                className="px-3.5 py-2 rounded-xl bg-[#2B2420] text-white text-xs font-medium min-h-[40px]"
+              >
+                {pinEnabled ? 'Update' : 'Enable'}
+              </button>
+            </form>
+            {pinEnabled && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs text-[#2B2420]">
+                  <input
+                    type="checkbox"
+                    checked={autoLock}
+                    onChange={(e) => {
+                      setAutoLock(e.target.checked);
+                      setPinAutoLock(e.target.checked);
+                    }}
+                    className="accent-[#B85D6E]"
+                  />
+                  Auto-lock on return
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearPinLock();
+                    setPinEnabled(false);
+                    setPinMsg('Passcode removed.');
+                  }}
+                  className="text-xs text-[#964555] hover:underline"
+                >
+                  Remove PIN
+                </button>
+              </div>
+            )}
+            {pinMsg && <p className="text-[11px] text-[#2F4A3A]">{pinMsg}</p>}
+          </div>
+
+          {/* Alerts & Worldwide Call Reliability */}
+          <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-3">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[#4E6E5B]" />
+              <h2 className="font-display text-lg text-[#2B2420]">Phone alerts &amp; calls</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleToggleNotifications()}
+              className={`w-full py-2.5 rounded-xl border text-xs font-medium min-h-[42px] ${
+                notifEnabled
+                  ? 'bg-[#EAF1EC] border-[#C9D9CF] text-[#2F4A3A]'
+                  : 'bg-[#FAF6F1] border-[#DCD2C7] text-[#2B2420]'
+              }`}
+            >
+              {notifEnabled ? 'Alerts enabled (tap to pause)' : 'Enable message & call alerts'}
+            </button>
+            {notifMsg && <p className="text-[11px] text-[#6B5F56]">{notifMsg}</p>}
+            <div className="pt-2 border-t border-[#F3ECE3] flex items-start gap-2 text-[11px] text-[#6B5F56]">
+              <PhoneCall className="w-3.5 h-3.5 text-[#4E6E5B] mt-0.5 shrink-0" />
+              <span>
+                {hasTurnRelayConfigured
+                  ? 'TURN relay active — calls connect reliably across mobile carriers worldwide.'
+                  : 'Using free direct STUN calling. Add optional TURN relay env vars in Vercel for strict carrier firewalls.'}
+              </span>
+            </div>
+          </div>
+
           <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
             <h2 className="font-display text-lg text-[#2B2420]">Display units</h2>
 

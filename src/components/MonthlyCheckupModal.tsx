@@ -88,6 +88,9 @@ export function MonthlyCheckupModal({
   // Triggers & note
   const [triggers, setTriggers] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const isBusy = saving || submitting;
 
   const updateBleedDays = (nextLen: number) => {
     const clamped = Math.min(12, Math.max(1, nextLen));
@@ -111,62 +114,83 @@ export function MonthlyCheckupModal({
   };
 
   const handleComplete = async () => {
-    const startObj = parseISO(startDate);
-    const endDate = format(addDays(startObj, bleedDays - 1), 'yyyy-MM-dd');
-    const overallFlow = deriveOverallFlow();
-    const cycleId = `cyc-${startDate.replace(/-/g, '')}`;
+    if (isBusy) return;
+    if (!startDate || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+      setSaveError('Please go back to Step 1 and select a valid period start date.');
+      return;
+    }
 
-    const cycle: Omit<CycleRecord, 'createdAt' | 'updatedAt'> = {
-      id: cycleId,
-      ownerId,
-      startDate,
-      endDate,
-      periodLength: bleedDays,
-      overallFlow,
-      peakPain,
-      hardestDay: Math.min(bleedDays, Math.max(1, hardestDay)),
-      triggers,
-      remedies,
-      remedyEffectiveness: remedies.length > 0 ? remedyEffectiveness : undefined,
-      notes: notes.trim().slice(0, 600),
-    };
+    setSaveError('');
+    setSubmitting(true);
+    try {
+      const startObj = parseISO(startDate);
+      const endDate = format(addDays(startObj, bleedDays - 1), 'yyyy-MM-dd');
+      const overallFlow = deriveOverallFlow();
+      const cycleId = `cyc-${startDate.replace(/-/g, '')}`;
 
-    // Populate daily logs for each bleed day so calendar shading, analytics & CSV stay rich
-    const dayLogs: Omit<DailyLog, 'createdAt' | 'updatedAt'>[] = dayFlows.map((flow, idx) => {
-      const dateKey = format(addDays(startObj, idx), 'yyyy-MM-dd');
-      const dayNum = idx + 1;
-      const isHardest = dayNum === hardestDay;
-      const isHeavyDay = flow === 'heavy';
-      const scaledPain = isHardest
-        ? peakPain
-        : dayNum === 1
-        ? Math.max(0, Math.round(peakPain * 0.75))
-        : dayNum === bleedDays
-        ? Math.max(0, Math.round(peakPain * 0.25))
-        : Math.max(0, Math.round(peakPain * 0.5));
-
-      return {
+      const cycle: Omit<CycleRecord, 'createdAt' | 'updatedAt'> = {
+        id: cycleId,
         ownerId,
-        dateKey,
-        flow,
-        clots: clots && isHeavyDay,
-        flowColor: flow === 'spotting' ? 'brown' : isHeavyDay ? 'dark-red' : 'bright-red',
-        painLevel: scaledPain,
-        painLocations: scaledPain >= 2 ? painLocations : [],
-        symptoms: isHardest || dayNum === 1 ? symptoms : symptoms.slice(0, 2),
-        moods,
-        energy: isHardest ? Math.max(1, energy - 1) : energy,
-        stress,
-        sleepHours,
-        sleepQuality,
-        cravings: dayNum <= 2 ? cravings : [],
-        skin,
-        digestion: isHardest || dayNum === 1 ? digestion : [],
-        notes: dayNum === 1 ? notes.trim().slice(0, 1000) : '',
+        startDate,
+        endDate,
+        periodLength: bleedDays,
+        overallFlow,
+        peakPain,
+        hardestDay: Math.min(bleedDays, Math.max(1, hardestDay)),
+        triggers,
+        remedies,
+        remedyEffectiveness: remedies.length > 0 ? remedyEffectiveness : undefined,
+        notes: notes.trim().slice(0, 600),
       };
-    });
 
-    await onSaveCheckup({ cycle, dayLogs });
+      // Populate daily logs for each bleed day so calendar shading, analytics & CSV stay rich
+      const dayLogs: Omit<DailyLog, 'createdAt' | 'updatedAt'>[] = dayFlows.map((flow, idx) => {
+        const dateKey = format(addDays(startObj, idx), 'yyyy-MM-dd');
+        const dayNum = idx + 1;
+        const isHardest = dayNum === hardestDay;
+        const isHeavyDay = flow === 'heavy';
+        const scaledPain = isHardest
+          ? peakPain
+          : dayNum === 1
+          ? Math.max(0, Math.round(peakPain * 0.75))
+          : dayNum === bleedDays
+          ? Math.max(0, Math.round(peakPain * 0.25))
+          : Math.max(0, Math.round(peakPain * 0.5));
+
+        return {
+          ownerId,
+          dateKey,
+          flow,
+          clots: clots && isHeavyDay,
+          flowColor: flow === 'spotting' ? 'brown' : isHeavyDay ? 'dark-red' : 'bright-red',
+          painLevel: scaledPain,
+          painLocations: scaledPain >= 2 ? painLocations : [],
+          symptoms: isHardest || dayNum === 1 ? symptoms : symptoms.slice(0, 2),
+          moods,
+          energy: isHardest ? Math.max(1, energy - 1) : energy,
+          stress,
+          sleepHours,
+          sleepQuality,
+          cravings: dayNum <= 2 ? cravings : [],
+          skin,
+          digestion: isHardest || dayNum === 1 ? digestion : [],
+          notes: dayNum === 1 ? notes.trim().slice(0, 1000) : '',
+        };
+      });
+
+      await onSaveCheckup({ cycle, dayLogs });
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : '';
+      if (/permission|insufficient/i.test(raw)) {
+        setSaveError('Could not save due to account permissions. Please refresh the page and make sure you are signed in with a verified email.');
+      } else if (/offline|network/i.test(raw)) {
+        setSaveError('You appear to be offline. Please reconnect to the internet and tap Complete check-up again.');
+      } else {
+        setSaveError('Could not save your check-up right now. Please check your connection and try again.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const progress = Math.round(((step + 1) / STEPS.length) * 100);
@@ -605,6 +629,11 @@ export function MonthlyCheckupModal({
               <div className="p-4 rounded-xl bg-[#EAF1EC]/70 border border-[#C9D9CF] text-xs text-[#2F4A3A] leading-relaxed">
                 Ready to save! This creates your <strong>{bleedDays}-day cycle</strong> starting <strong className="font-mono-nums">{startDate}</strong>, updates all <strong>{bleedDays}</strong> calendar bleed days, and refreshes your next-period forecast and doctor report.
               </div>
+              {saveError && (
+                <div className="p-3.5 rounded-xl bg-[#F9EBEF] border border-[#E9CFD6] text-xs text-[#964555] leading-relaxed">
+                  {saveError}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -613,8 +642,9 @@ export function MonthlyCheckupModal({
         <div className="px-6 py-4 border-t border-[#EFE7DD] flex items-center justify-between gap-4 pb-safe">
           <button
             type="button"
+            disabled={isBusy}
             onClick={() => (step === 0 ? onClose() : setStep(step - 1))}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium text-[#6B5F56] hover:bg-[#F3ECE3] min-h-[44px]"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium text-[#6B5F56] hover:bg-[#F3ECE3] disabled:opacity-50 min-h-[44px]"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{step === 0 ? 'Cancel' : 'Back'}</span>
@@ -632,12 +662,12 @@ export function MonthlyCheckupModal({
           ) : (
             <button
               type="button"
-              onClick={handleComplete}
-              disabled={saving}
+              onClick={() => void handleComplete()}
+              disabled={isBusy}
               className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-lg bg-[#4E6E5B] text-white text-sm font-medium hover:bg-[#3E5849] disabled:opacity-60 min-h-[44px]"
             >
               <Check className="w-4 h-4" />
-              <span>{saving ? 'Saving...' : 'Complete check-up'}</span>
+              <span>{isBusy ? 'Saving...' : 'Complete check-up'}</span>
             </button>
           )}
         </div>

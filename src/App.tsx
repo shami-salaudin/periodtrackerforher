@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import {
   onAuthStateChanged,
@@ -16,6 +16,7 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  CalendarHeart,
   CalendarPlus,
   FileText,
   Heart,
@@ -34,8 +35,13 @@ import { DailyLogSheet } from './components/DailyLogSheet';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GuideView } from './components/GuideView';
 import { IntakeWizard } from './components/IntakeWizard';
+import { MemoriesView } from './components/MemoriesView';
 import { MonthlyCheckupModal } from './components/MonthlyCheckupModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { getPinAutoLock, hasPinLock, PinLockScreen } from './components/PinLockScreen';
 import { ProfileView } from './components/ProfileView';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { ReliefModeModal } from './components/ReliefModeModal';
 import { RemindersView } from './components/RemindersView';
 import { ReportView } from './components/ReportView';
 import { SignInScreen } from './components/SignInScreen';
@@ -46,10 +52,25 @@ import { buildCycleSnapshot } from './lib/analytics';
 import {
   CallSession,
   ChatMessage,
+  sendChatMessage,
   subscribeActiveCall,
   subscribeMessages,
+  subscribePresence,
+  TypingPresence,
 } from './lib/chatService';
 import { auth, testConnection } from './lib/firebase';
+import { AppLang, getStoredLang, saveStoredLang, STRINGS } from './lib/i18n';
+import {
+  acknowledgeCareSignal,
+  CareSignal,
+  CountdownItem,
+  MemoryItem,
+  sendCareSignal,
+  subscribeCareSignals,
+  subscribeCountdowns,
+  subscribeMemories,
+} from './lib/memoryService';
+import { sendLocalNotification } from './lib/notifications';
 import {
   clearLocalStore,
   createDefaultProfile,
@@ -101,8 +122,18 @@ function ThuliApp() {
 
   const [pendingLocalImport, setPendingLocalImport] = useState<ThuliStore | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [typingList, setTypingList] = useState<TypingPresence[]>([]);
+  const [careSignals, setCareSignals] = useState<CareSignal[]>([]);
+  const [memories, setMemories] = useState<MemoryItem[]>([]);
+  const [countdowns, setCountdowns] = useState<CountdownItem[]>([]);
   const [activeCall, setActiveCall] = useState<CallSession | null>(null);
   const [outgoingCallType, setOutgoingCallType] = useState<'video' | 'audio' | null>(null);
+  const [lang, setLang] = useState<AppLang>(() => getStoredLang());
+  const [pinLocked, setPinLocked] = useState<boolean>(() => hasPinLock());
+  const [showReliefMode, setShowReliefMode] = useState(false);
+
+  const lastMsgIdRef = useRef<string | null>(null);
+  const lastCallStampRef = useRef<number>(0);
 
   const todayKey = format(new Date(), 'yyyy-MM-dd');
   const [activeTab, setActiveTab] = useState<NavTab>('today');
@@ -198,24 +229,88 @@ function ThuliApp() {
     };
   }, [authReady, user?.uid, user?.emailVerified, verifyTick]);
 
-  // Live 2-person chat & incoming call listeners
+  // Auto-lock discreet 4-digit PIN when returning to the app
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && hasPinLock() && getPinAutoLock()) {
+        setPinLocked(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // Live 2-person chat, typing presence, care signals, memories, countdowns & incoming call listeners
   useEffect(() => {
     if (!authReady || !user || !space) {
       setMessages([]);
+      setTypingList([]);
+      setCareSignals([]);
+      setMemories([]);
+      setCountdowns([]);
       setActiveCall(null);
       return;
     }
-    const unsubMsgs = subscribeMessages(space.spaceId, setMessages, () => {
-      // Quietly handle listener errors during sign-out
-    });
-    const unsubCall = subscribeActiveCall(space.spaceId, setActiveCall, () => {
-      // Quietly handle listener errors during sign-out
-    });
+    const unsubMsgs = subscribeMessages(
+      space.spaceId,
+      (items) => {
+        const newest = items[items.length - 1];
+        if (
+          newest &&
+          lastMsgIdRef.current &&
+          newest.id !== lastMsgIdRef.current &&
+          newest.ownerId !== user.uid
+        ) {
+          if (document.hidden || activeTab !== 'chat') {
+            sendLocalNotification(
+              `${newest.senderName} · Thuli`,
+              newest.kind === 'pulse' ? 'Sent you a Thinking of you pulse ♡' : newest.text,
+              'thuli-msg',
+            );
+          }
+        }
+        if (newest) lastMsgIdRef.current = newest.id;
+        setMessages(items);
+      },
+      () => {
+        // Quietly handle listener errors during sign-out
+      },
+    );
+    const unsubPresence = subscribePresence(space.spaceId, setTypingList);
+    const unsubSignals = subscribeCareSignals(space.spaceId, setCareSignals);
+    const unsubMemories = subscribeMemories(space.spaceId, setMemories);
+    const unsubCountdowns = subscribeCountdowns(space.spaceId, setCountdowns);
+    const unsubCall = subscribeActiveCall(
+      space.spaceId,
+      (call) => {
+        if (
+          call &&
+          call.status === 'ringing' &&
+          call.ownerId !== user.uid &&
+          (call.updatedAt?.toMillis?.() ?? 0) !== lastCallStampRef.current
+        ) {
+          lastCallStampRef.current = call.updatedAt?.toMillis?.() ?? Date.now();
+          sendLocalNotification(
+            `Incoming ${call.callType} call`,
+            `${call.callerName} is calling you privately on Thuli`,
+            'thuli-call',
+          );
+        }
+        setActiveCall(call);
+      },
+      () => {
+        // Quietly handle listener errors during sign-out
+      },
+    );
     return () => {
       unsubMsgs();
+      unsubPresence();
+      unsubSignals();
+      unsubMemories();
+      unsubCountdowns();
       unsubCall();
     };
-  }, [authReady, user?.uid, space?.spaceId]);
+  }, [authReady, user?.uid, space?.spaceId, activeTab]);
 
   const snapshot = useMemo(
     () => buildCycleSnapshot(profile, cycles, todayKey),
@@ -331,10 +426,11 @@ function ThuliApp() {
       );
     });
 
-    for (const dl of payload.dayLogs) {
-      const existsLog = Boolean(dailyLogs[dl.dateKey]);
-      await saveSpaceDailyLog(spaceId, uid, dl, existsLog);
-    }
+    await Promise.all(
+      payload.dayLogs.map((dl) =>
+        saveSpaceDailyLog(spaceId, uid, dl, Boolean(dailyLogs[dl.dateKey])),
+      ),
+    );
     setDailyLogs((prev) => {
       const next = { ...prev };
       for (const dl of payload.dayLogs) next[dl.dateKey] = { ...dl, ownerId: uid };
@@ -702,26 +798,56 @@ function ThuliApp() {
     );
   }
 
+  // Gate 6: Discreet 4-digit app passcode lock
+  if (pinLocked && hasPinLock()) {
+    return <PinLockScreen onUnlock={() => setPinLocked(false)} />;
+  }
+
+  const t = STRINGS[lang];
   const myChatName = isOwner ? profile.partnerName || 'Shamim' : profile.displayName || 'Nivedha';
   const partnerChatLabel = isOwner ? profile.displayName || 'Nivedha' : profile.partnerName || 'Shamim';
 
+  const handleChangeLang = (next: AppLang) => {
+    setLang(next);
+    saveStoredLang(next);
+  };
+
+  const handleSendPulse = async () => {
+    await sendChatMessage(spaceId, user, myChatName, `${myChatName} is thinking of you right now ♡`, {
+      kind: 'pulse',
+    });
+    showToast(`Sent a love pulse to ${partnerChatLabel}.`, 'success');
+  };
+
+  const handleSendCareSignal = async (key: string, label: string) => {
+    await sendCareSignal(spaceId, user, myChatName, key, label);
+    await sendChatMessage(spaceId, user, myChatName, label, { kind: 'care' });
+    showToast(`Care signal sent to ${partnerChatLabel}.`, 'success');
+  };
+
+  const handleAckCareSignal = async (signalId: string) => {
+    await acknowledgeCareSignal(spaceId, signalId);
+    showToast('Marked as seen — thank you for caring!', 'success');
+  };
+
   const navItems: { id: NavTab; label: string; icon: typeof Home }[] = [
-    { id: 'today', label: 'Today', icon: Home },
-    { id: 'chat', label: 'Chat', icon: MessageCircleHeart },
-    { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'report', label: 'Report', icon: FileText },
-    { id: 'reminders', label: 'Care', icon: Bell },
-    { id: 'guide', label: 'Guide', icon: BookOpen },
-    { id: 'profile', label: 'Profile', icon: UserIcon },
+    { id: 'today', label: t.navToday, icon: Home },
+    { id: 'chat', label: t.navChat, icon: MessageCircleHeart },
+    { id: 'memories', label: t.navMemories, icon: CalendarHeart },
+    { id: 'calendar', label: t.navCalendar, icon: CalendarDays },
+    { id: 'analytics', label: t.navAnalytics, icon: BarChart3 },
+    { id: 'report', label: t.navReport, icon: FileText },
+    { id: 'reminders', label: t.navCare, icon: Bell },
+    { id: 'guide', label: t.navGuide, icon: BookOpen },
+    { id: 'profile', label: t.navProfile, icon: UserIcon },
   ];
 
   const mobileTabs: { id: NavTab; label: string; icon: typeof Home }[] = [
     { id: 'today', label: 'Today', icon: Home },
     { id: 'chat', label: 'Chat', icon: MessageCircleHeart },
+    { id: 'memories', label: 'Vault', icon: CalendarHeart },
     { id: 'calendar', label: 'Calendar', icon: CalendarDays },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'reminders', label: 'Care', icon: Bell },
   ];
 
   return (
@@ -760,13 +886,7 @@ function ThuliApp() {
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span className="whitespace-nowrap flex-1 text-left">
-                    {item.label === 'Chat'
-                      ? 'Our Chat & Calls'
-                      : item.label === 'Care'
-                      ? 'Reminders & Care'
-                      : item.label === 'Guide'
-                      ? 'User Guide'
-                      : item.label}
+                    {item.label}
                   </span>
                   {item.id === 'chat' && unreadCount > 0 && activeTab !== 'chat' && (
                     <span className="w-2 h-2 rounded-full bg-[#B85D6E] shrink-0" />
@@ -777,15 +897,18 @@ function ThuliApp() {
           </nav>
         </div>
 
-        <div className="px-2 pt-4 border-t border-[#EFE7DD] space-y-1.5">
-          <p className="text-xs font-medium text-[#2B2420] truncate">
-            {profile.displayName || 'Nivedha'}
-          </p>
-          <p className="text-[11px] text-[#964555] font-display italic inline-flex items-center gap-1">
-            <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E] shrink-0" />
-            Shamim for Nivedha · <span className="font-tamil not-italic">அன்புடன்</span>
-          </p>
-          <p className="text-[10px] text-[#6B5F56]">Our private 2-person space</p>
+        <div className="px-2 pt-4 border-t border-[#EFE7DD] space-y-2.5">
+          <PWAInstallButton variant="compact" />
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-[#2B2420] truncate">
+              {profile.displayName || 'Nivedha'}
+            </p>
+            <p className="text-[11px] text-[#964555] font-display italic inline-flex items-center gap-1">
+              <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E] shrink-0" />
+              Shamim for Nivedha · <span className="font-tamil not-italic">அன்புடன்</span>
+            </p>
+            <p className="text-[10px] text-[#6B5F56]">{t.ourPrivateSpace}</p>
+          </div>
         </div>
       </aside>
 
@@ -872,6 +995,10 @@ function ThuliApp() {
             <TodayView
               profile={profile}
               snapshot={snapshot}
+              lang={lang}
+              isOwner={isOwner}
+              uid={uid}
+              careSignals={careSignals}
               dailyLogs={dailyLogs}
               medications={medications}
               reminders={reminders}
@@ -879,10 +1006,14 @@ function ThuliApp() {
               onSelectDate={setSelectedDateKey}
               onOpenMonthlyCheckup={() => setShowMonthlyCheckup(true)}
               onOpenLog={(dk) => setLogSheetDate(dk)}
+              onOpenReliefMode={() => setShowReliefMode(true)}
+              onSendCareSignal={handleSendCareSignal}
+              onAckCareSignal={handleAckCareSignal}
+              onSendPulse={handleSendPulse}
               onToggleMedTaken={handleToggleMedTaken}
               onSaveComfort={handleSaveComfort}
               onOpenIntake={() => setShowIntakeModal(true)}
-              onNavigateTab={(t) => setActiveTab(t)}
+              onNavigateTab={(tab) => setActiveTab(tab)}
             />
           )}
 
@@ -890,11 +1021,25 @@ function ThuliApp() {
             <ChatView
               spaceId={spaceId}
               user={user}
+              lang={lang}
               myName={myChatName}
               partnerLabel={partnerChatLabel}
               messages={messages}
+              typingList={typingList}
               activeCall={activeCall}
               onStartCall={(type) => setOutgoingCallType(type)}
+              onSendPulse={handleSendPulse}
+            />
+          )}
+
+          {activeTab === 'memories' && (
+            <MemoriesView
+              spaceId={spaceId}
+              user={user}
+              lang={lang}
+              myName={myChatName}
+              memories={memories}
+              countdowns={countdowns}
             />
           )}
 
@@ -952,6 +1097,8 @@ function ThuliApp() {
               space={space}
               userEmail={user.email || ''}
               isOwner={isOwner}
+              lang={lang}
+              onChangeLang={handleChangeLang}
               cycles={cycles}
               dailyLogs={dailyLogs}
               medications={medications}
@@ -1041,6 +1188,10 @@ function ThuliApp() {
         />
       )}
 
+      {showReliefMode && (
+        <ReliefModeModal onClose={() => setShowReliefMode(false)} />
+      )}
+
       <VideoCallOverlay
         spaceId={spaceId}
         user={user}
@@ -1051,6 +1202,7 @@ function ThuliApp() {
         onClose={() => setOutgoingCallType(null)}
       />
 
+      <OfflineIndicator />
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );

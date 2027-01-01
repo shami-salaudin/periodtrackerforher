@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { addDays, format, parseISO, subDays } from 'date-fns';
-import { ArrowRight, BookOpen, CalendarPlus, Check, Droplets, Heart, Moon, Plus, Thermometer } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarPlus, Check, Droplets, Flame, Heart, Moon, Plus, Sparkles, Thermometer } from 'lucide-react';
 import { CycleSnapshot, formatTemp, formatWater } from '../lib/analytics';
 import { getContextualTips, PHASE_CARE_GUIDES } from '../lib/careContent';
 import { downloadForecastIcs } from '../lib/exports';
+import { AppLang, STRINGS } from '../lib/i18n';
+import { CARE_SIGNAL_OPTIONS, CareSignal } from '../lib/memoryService';
+import { PHASE_WELLNESS_PLANS } from '../lib/wellnessGuide';
 import { DailyLog, MedicationItem, PHASE_META, ReminderItem, UserProfile } from '../types/health';
 import { ComfortCard } from './ComfortCard';
 import { CycleRing } from './CycleRing';
@@ -11,6 +14,10 @@ import { CycleRing } from './CycleRing';
 interface TodayViewProps {
   profile: UserProfile;
   snapshot: CycleSnapshot;
+  lang: AppLang;
+  isOwner: boolean;
+  uid: string;
+  careSignals: CareSignal[];
   dailyLogs: Record<string, DailyLog>;
   medications: MedicationItem[];
   reminders: ReminderItem[];
@@ -18,15 +25,23 @@ interface TodayViewProps {
   onSelectDate: (dateKey: string) => void;
   onOpenMonthlyCheckup: () => void;
   onOpenLog: (dateKey: string) => void;
+  onOpenReliefMode: () => void;
+  onSendCareSignal: (key: string, label: string) => Promise<void>;
+  onAckCareSignal: (signalId: string) => Promise<void>;
+  onSendPulse: () => Promise<void>;
   onToggleMedTaken: (dateKey: string, medId: string) => Promise<void>;
   onSaveComfort: (fields: Pick<UserProfile, 'partnerName' | 'comfortDrink' | 'comfortSnack' | 'comfortItem' | 'comfortNote'>) => Promise<void>;
   onOpenIntake: () => void;
-  onNavigateTab: (tab: 'calendar' | 'analytics' | 'report' | 'reminders' | 'guide') => void;
+  onNavigateTab: (tab: 'calendar' | 'analytics' | 'report' | 'reminders' | 'guide' | 'chat' | 'memories') => void;
 }
 
 export function TodayView({
   profile,
   snapshot,
+  lang,
+  isOwner,
+  uid,
+  careSignals,
   dailyLogs,
   medications,
   reminders,
@@ -34,17 +49,24 @@ export function TodayView({
   onSelectDate,
   onOpenMonthlyCheckup,
   onOpenLog,
+  onOpenReliefMode,
+  onSendCareSignal,
+  onAckCareSignal,
+  onSendPulse,
   onToggleMedTaken,
   onSaveComfort,
   onOpenIntake,
   onNavigateTab,
 }: TodayViewProps) {
+  const t = STRINGS[lang];
   const [careImgFailed, setCareImgFailed] = useState(false);
 
   const selectedLog = dailyLogs[selectedDateKey];
   const todayKey = snapshot.todayKey;
   const phaseMeta = PHASE_META[snapshot.phase];
   const careGuide = PHASE_CARE_GUIDES[snapshot.phase];
+  const wellnessPlan = PHASE_WELLNESS_PLANS[snapshot.phase];
+  const pendingIncomingSignals = careSignals.filter((s) => !s.acknowledged && s.ownerId !== uid);
 
   const todayDate = parseISO(todayKey);
   const scrollerDays = Array.from({ length: 14 }, (_, i) => addDays(subDays(todayDate, 11), i));
@@ -86,11 +108,11 @@ export function TodayView({
               {format(parseISO(todayKey), 'EEEE, MMMM d, yyyy')} · <span className="font-tamil">{phaseMeta.tamilLabel}</span>
             </p>
             <h1 className="font-display text-3xl sm:text-4xl text-[#2B2420] leading-tight mt-1">
-              Hello, {profile.displayName || 'Nivedha'}
+              {t.hello}, {profile.displayName || 'Nivedha'}
             </h1>
             <p className="text-xs text-[#964555] mt-1 inline-flex items-center gap-1.5 font-display italic">
               <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E]" />
-              With all my love, Shamim · <span className="font-tamil not-italic">அன்புடன்</span>
+              {t.loveTagline} · <span className="font-tamil not-italic">அன்புடன்</span>
             </p>
           </div>
 
@@ -101,7 +123,7 @@ export function TodayView({
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#B85D6E] text-white text-sm font-medium hover:bg-[#964555] transition-colors min-h-[44px] whitespace-nowrap"
             >
               <CalendarPlus className="w-4 h-4" />
-              <span>Monthly check-up</span>
+              <span>{t.monthlyCheckup}</span>
             </button>
             <button
               type="button"
@@ -109,7 +131,15 @@ export function TodayView({
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-[#DCD2C7] text-[#2B2420] text-sm font-medium hover:bg-[#F3ECE3] transition-colors min-h-[44px] whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
-              <span>{selectedLog ? 'Edit day' : 'Optional daily log'}</span>
+              <span>{selectedLog ? t.editDay : t.optionalDailyLog}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenReliefMode}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F2ECF1] border border-[#D9CBD8] text-[#6E506B] text-sm font-medium hover:bg-[#E8DDE7] transition-colors min-h-[44px] whitespace-nowrap"
+            >
+              <Flame className="w-4 h-4" />
+              <span>{t.reliefMode}</span>
             </button>
           </div>
         </div>
@@ -258,8 +288,137 @@ export function TodayView({
         </div>
       </section>
 
+      {/* Incoming Care Signal Alert (instant notification banner) */}
+      {pendingIncomingSignals.length > 0 && (
+        <section className="space-y-2.5">
+          {pendingIncomingSignals.map((sig) => (
+            <div
+              key={sig.id}
+              className="p-4 rounded-2xl bg-[#F9EBEF] border border-[#B85D6E]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <Heart className="w-4 h-4 fill-[#B85D6E] text-[#B85D6E] mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-semibold text-[#964555]">
+                    {sig.senderName} sent a care signal
+                  </p>
+                  <p className="text-sm text-[#2B2420] font-medium">{sig.label}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('chat')}
+                  className="px-3.5 py-2 rounded-xl bg-white border border-[#E9CFD6] text-xs font-medium text-[#964555] min-h-[38px]"
+                >
+                  Open chat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void onAckCareSignal(sig.id)}
+                  className="px-3.5 py-2 rounded-xl bg-[#B85D6E] text-white text-xs font-medium hover:bg-[#964555] min-h-[38px]"
+                >
+                  I’m on it ♡
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* Partner Care Autopilot Nudge (for Shamim) */}
+      {isOwner && (
+        <section className="px-5 py-4 rounded-2xl bg-[#EAF1EC] border border-[#C9D9CF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-[11px] font-semibold text-[#2F4A3A] uppercase tracking-wider">
+              Partner care autopilot
+            </p>
+            <p className="text-sm text-[#2B2420] leading-relaxed">
+              {snapshot.daysUntilNextPeriod !== null &&
+              snapshot.daysUntilNextPeriod >= 0 &&
+              snapshot.daysUntilNextPeriod <= 4
+                ? `Heads up: Nivedha’s next period may start in ~${snapshot.daysUntilNextPeriod === 0 ? 'today' : `${snapshot.daysUntilNextPeriod} days`}. ${wellnessPlan.partnerNudge}`
+                : wellnessPlan.partnerNudge}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void onSendPulse()}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#4E6E5B] text-white text-xs font-medium hover:bg-[#3E5A49] shrink-0 min-h-[40px]"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            Send love pulse
+          </button>
+        </section>
+      )}
+
+      {/* One-Tap Care Signals + Thinking of You Pulse */}
+      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg text-[#2B2420]">{t.careSignalsTitle}</h2>
+          <button
+            type="button"
+            onClick={() => void onSendPulse()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F9EBEF] text-[#964555] text-xs font-medium hover:bg-[#F2DCE3]"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            {t.thinkingOfYou}
+          </button>
+        </div>
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          {CARE_SIGNAL_OPTIONS.map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => void onSendCareSignal(opt.key, opt.label)}
+              className="px-3.5 py-2 rounded-xl border border-[#E8DFD5] bg-[#FAF6F1]/70 text-xs font-medium text-[#2B2420] hover:bg-[#F9EBEF] hover:border-[#E9CFD6] hover:text-[#964555] transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
+            >
+              {opt.short}
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* Partner Comfort Card */}
       <ComfortCard profile={profile} snapshot={snapshot} onSaveComfort={onSaveComfort} />
+
+      {/* Cycle-Synced Daily Wellness (South Indian & Global Home-Friendly) */}
+      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p className="text-xs text-[#6B5F56]">
+              {phaseMeta.label} · <span className="font-tamil">{wellnessPlan.tamilHeadline}</span>
+            </p>
+            <h2 className="font-display text-xl text-[#2B2420]">{t.wellnessTitle}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenReliefMode}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E506B] hover:underline underline-offset-4 self-start sm:self-auto"
+          >
+            <Flame className="w-3.5 h-3.5" />
+            Open Relief Mode
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <div className="p-4 rounded-xl bg-[#FAF6F1] border border-[#EFE7DD] space-y-1">
+            <p className="font-semibold text-[#964555]">{t.nourish}</p>
+            <p className="text-[#2B2420] leading-relaxed">{wellnessPlan.foods}</p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#FAF6F1] border border-[#EFE7DD] space-y-1">
+            <p className="font-semibold text-[#4E6E5B]">{t.move}</p>
+            <p className="text-[#2B2420] leading-relaxed">{wellnessPlan.movement}</p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#FAF6F1] border border-[#EFE7DD] space-y-1">
+            <p className="font-semibold text-[#6E506B]">{t.sleep}</p>
+            <p className="text-[#2B2420] leading-relaxed">{wellnessPlan.sleep}</p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#FAF6F1] border border-[#EFE7DD] space-y-1">
+            <p className="font-semibold text-[#A8743E]">{t.skin}</p>
+            <p className="text-[#2B2420] leading-relaxed">{wellnessPlan.skin}</p>
+          </div>
+        </div>
+      </section>
 
       {/* Horizontal 14-day quick scroller + Selected Day Entry (optional daily detail) */}
       <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 sm:p-7 space-y-5">

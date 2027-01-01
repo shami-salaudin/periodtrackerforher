@@ -151,6 +151,18 @@ export function ReportView({
           </section>
         )}
 
+        {/* Automated Pattern Highlights */}
+        {report.topSymptoms.length > 0 && (
+          <section className="p-4 rounded-xl bg-[#F2ECF1]/65 border border-[#D9CBD8] space-y-1 print-break-avoid">
+            <p className="text-xs font-semibold text-[#6E506B]">Pattern highlight</p>
+            <p className="text-xs text-[#2B2420] leading-relaxed">
+              Most recurring symptom over the last {months} months:{' '}
+              <strong>{report.topSymptoms[0].name}</strong> ({report.topSymptoms[0].pct}% of logged days).
+              {report.topSymptoms[1] ? ` Followed by ${report.topSymptoms[1].name} (${report.topSymptoms[1].pct}%).` : ''}
+            </p>
+          </section>
+        )}
+
         {/* Medical Baseline & Active Medications */}
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2 border-t border-[#EFE7DD] print-break-avoid">
           <div className="space-y-3 text-sm">

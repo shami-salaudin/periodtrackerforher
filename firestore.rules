@@ -343,6 +343,10 @@ service cloud.firestore {
         isValidReminderFields(data);
     }
 
+    function isValidReactionsMap(val) {
+      return val is map && val.size() <= 2;
+    }
+
     function isValidChatMessage(data, spaceId) {
       return data.spaceId is string &&
         data.spaceId == spaceId &&
@@ -359,7 +363,86 @@ service cloud.firestore {
         data.text is string &&
         data.text.size() >= 1 &&
         data.text.size() <= 1200 &&
+        (!('kind' in data) || data.kind in ['text', 'voice', 'photo', 'pulse', 'care']) &&
+        isOptionalStr(data, 'mediaData', 450000) &&
+        isOptionalNum(data, 'mediaDurationSec', 0, 120) &&
+        isOptionalBool(data, 'viewOnce') &&
+        isOptionalStringList(data, 'viewedBy', 2) &&
+        isOptionalStr(data, 'replyToId', 128) &&
+        isOptionalStr(data, 'replyPreview', 160) &&
+        (!('reactions' in data) || isValidReactionsMap(data.reactions)) &&
         isOptionalStringList(data, 'readBy', 2) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPresenceDoc(data, spaceId, docId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        data.ownerId is string &&
+        data.ownerId == docId &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        isOptionalStr(data, 'displayName', 60) &&
+        isOptionalBool(data, 'isTyping') &&
+        isOptionalNum(data, 'typingUntilMs', 0, 9999999999999) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCareSignal(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.senderName is string &&
+        data.senderName.size() >= 1 &&
+        data.senderName.size() <= 60 &&
+        data.signalKey is string &&
+        data.signalKey.size() >= 1 &&
+        data.signalKey.size() <= 40 &&
+        data.label is string &&
+        data.label.size() >= 1 &&
+        data.label.size() <= 120 &&
+        data.acknowledged is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMemoryDoc(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.authorName is string &&
+        data.authorName.size() >= 1 &&
+        data.authorName.size() <= 60 &&
+        data.kind in ['photo', 'note', 'milestone'] &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        isOptionalStr(data, 'body', 1200) &&
+        isDateKey(data.memoryDate) &&
+        isOptionalStr(data, 'mediaData', 360000) &&
+        isOptionalBool(data, 'pinned') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCountdownDoc(data, spaceId) {
+      return data.spaceId is string &&
+        data.spaceId == spaceId &&
+        data.spaceId.size() <= 64 &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 100 &&
+        isDateKey(data.targetDate) &&
+        isOptionalStr(data, 'emoji', 12) &&
         data.createdAt is timestamp;
     }
 
@@ -676,7 +759,11 @@ service cloud.firestore {
           isValidId(spaceId) &&
           isValidId(messageId) &&
           incoming().keys().hasAll(['spaceId', 'ownerId', 'senderEmail', 'senderName', 'text', 'createdAt']) &&
-          incoming().keys().hasOnly(['spaceId', 'ownerId', 'senderEmail', 'senderName', 'text', 'readBy', 'createdAt']) &&
+          incoming().keys().hasOnly([
+            'spaceId', 'ownerId', 'senderEmail', 'senderName', 'text',
+            'kind', 'mediaData', 'mediaDurationSec', 'viewOnce', 'viewedBy',
+            'replyToId', 'replyPreview', 'reactions', 'readBy', 'createdAt'
+          ]) &&
           isValidChatMessage(incoming(), spaceId) &&
           incoming().ownerId == request.auth.uid &&
           incoming().senderEmail == authEmail() &&
@@ -694,7 +781,7 @@ service cloud.firestore {
           incoming().senderName == existing().senderName &&
           incoming().text == existing().text &&
           incoming().createdAt == existing().createdAt &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['readBy']);
+          incoming().diff(existing()).affectedKeys().hasOnly(['readBy', 'viewedBy', 'reactions']);
 
         allow delete: if isVerified() &&
           isValidId(spaceId) &&
@@ -702,6 +789,112 @@ service cloud.firestore {
           isSpaceMember(spaceId) && (
             existing().ownerId == request.auth.uid || isSpaceOwner(spaceId)
           );
+      }
+
+      // Subcollection: Live Typing Presence
+      match /presence/{docId} {
+        allow get: if isValidId(spaceId) && isValidId(docId) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(docId) &&
+          docId == request.auth.uid &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'updatedAt']) &&
+          incoming().keys().hasOnly(['spaceId', 'ownerId', 'displayName', 'isTyping', 'typingUntilMs', 'updatedAt']) &&
+          isValidPresenceDoc(incoming(), spaceId, docId) &&
+          incoming().updatedAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(docId) &&
+          docId == request.auth.uid &&
+          isValidPresenceDoc(incoming(), spaceId, docId) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'isTyping', 'typingUntilMs', 'updatedAt']);
+
+        allow delete: if isValidId(spaceId) && isValidId(docId) && isSpaceMember(spaceId) && docId == request.auth.uid;
+      }
+
+      // Subcollection: One-tap Care Signals
+      match /careSignals/{signalId} {
+        allow get: if isValidId(spaceId) && isValidId(signalId) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(signalId) &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'senderName', 'signalKey', 'label', 'acknowledged', 'createdAt']) &&
+          incoming().keys().hasOnly(['spaceId', 'ownerId', 'senderName', 'signalKey', 'label', 'acknowledged', 'createdAt']) &&
+          isValidCareSignal(incoming(), spaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(signalId) &&
+          isValidCareSignal(incoming(), spaceId) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged']);
+
+        allow delete: if isValidId(spaceId) && isValidId(signalId) && isSpaceMember(spaceId);
+      }
+
+      // Subcollection: Private Memory Vault
+      match /memories/{memoryId} {
+        allow get: if isValidId(spaceId) && isValidId(memoryId) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(memoryId) &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'authorName', 'kind', 'title', 'memoryDate', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['spaceId', 'ownerId', 'authorName', 'kind', 'title', 'body', 'memoryDate', 'mediaData', 'pinned', 'createdAt', 'updatedAt']) &&
+          isValidMemoryDoc(incoming(), spaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(memoryId) &&
+          isValidMemoryDoc(incoming(), spaceId) &&
+          isSpaceMember(spaceId) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'memoryDate', 'pinned', 'updatedAt']);
+
+        allow delete: if isValidId(spaceId) && isValidId(memoryId) && isSpaceMember(spaceId);
+      }
+
+      // Subcollection: Shared Countdowns
+      match /countdowns/{countdownId} {
+        allow get: if isValidId(spaceId) && isValidId(countdownId) && isSpaceMember(spaceId);
+        allow list: if isSpaceMember(spaceId) && resource.data.spaceId == spaceId;
+
+        allow create: if isVerified() &&
+          isValidId(spaceId) &&
+          isValidId(countdownId) &&
+          incoming().keys().hasAll(['spaceId', 'ownerId', 'title', 'targetDate', 'createdAt']) &&
+          incoming().keys().hasOnly(['spaceId', 'ownerId', 'title', 'targetDate', 'emoji', 'createdAt']) &&
+          isValidCountdownDoc(incoming(), spaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isSpaceMember(spaceId);
+
+        allow update: if false;
+        allow delete: if isValidId(spaceId) && isValidId(countdownId) && isSpaceMember(spaceId);
       }
 
       // Subcollection: WebRTC Call Signaling ('active')

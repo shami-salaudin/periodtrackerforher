@@ -257,8 +257,15 @@ export async function saveSpaceProfile(
   const path = `spaces/${spaceId}/profile/baseline`;
   const ref = doc(db, 'spaces', spaceId, 'profile', 'baseline');
   const fields = sanitizeProfileFields(profile);
+  let exists = existsAlready;
   try {
-    if (existsAlready) {
+    const snap = await getDoc(ref);
+    exists = snap.exists();
+  } catch {
+    // Fall back to caller hint if read fails
+  }
+  try {
+    if (exists) {
       await updateDoc(ref, {
         ...fields,
         updatedAt: serverTimestamp(),
@@ -273,7 +280,7 @@ export async function saveSpaceProfile(
       });
     }
   } catch (err) {
-    handleFirestoreError(err, existsAlready ? OperationType.UPDATE : OperationType.CREATE, path);
+    handleFirestoreError(err, exists ? OperationType.UPDATE : OperationType.CREATE, path);
   }
 }
 
@@ -298,8 +305,15 @@ export async function saveSpaceCycle(
     remedyEffectiveness: clampNum(cycle.remedyEffectiveness, 1, 5),
     notes: trimStr(cycle.notes, FIELD_LIMITS.cycleNotes),
   });
+  let exists = isExisting;
   try {
-    if (isExisting) {
+    const snap = await getDoc(ref);
+    exists = snap.exists();
+  } catch {
+    // Fall back to caller hint if read fails
+  }
+  try {
+    if (exists) {
       await updateDoc(ref, {
         ...fields,
         updatedAt: serverTimestamp(),
@@ -314,7 +328,7 @@ export async function saveSpaceCycle(
       });
     }
   } catch (err) {
-    handleFirestoreError(err, isExisting ? OperationType.UPDATE : OperationType.CREATE, path);
+    handleFirestoreError(err, exists ? OperationType.UPDATE : OperationType.CREATE, path);
   }
 }
 
@@ -365,8 +379,15 @@ export async function saveSpaceDailyLog(
     medicationsTaken: clampList(log.medicationsTaken, FIELD_LIMITS.maxMedsTaken),
     notes: trimStr(log.notes, FIELD_LIMITS.dailyNotes),
   });
+  let exists = isExisting;
   try {
-    if (isExisting) {
+    const snap = await getDoc(ref);
+    exists = snap.exists();
+  } catch {
+    // Fall back to caller hint if read fails
+  }
+  try {
+    if (exists) {
       await updateDoc(ref, {
         ...fields,
         updatedAt: serverTimestamp(),
@@ -382,7 +403,7 @@ export async function saveSpaceDailyLog(
       });
     }
   } catch (err) {
-    handleFirestoreError(err, isExisting ? OperationType.UPDATE : OperationType.CREATE, path);
+    handleFirestoreError(err, exists ? OperationType.UPDATE : OperationType.CREATE, path);
   }
 }
 
