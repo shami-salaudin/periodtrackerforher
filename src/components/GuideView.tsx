@@ -38,9 +38,9 @@ const MANUAL_SECTIONS: GuideSection[] = [
     summary: 'Thuli works beautifully even if you only open it once every month.',
     bullets: [
       'Monthly Check-Up (recommended): Tap "Monthly check-up" after your period starts or ends. In 4 calm steps, pick the start date, tap each day’s flow level, rate peak pain and remedies, summarize sleep/stress/mood, tag triggers, and tap "Complete check-up".',
+      '1-Tap Period Start & Quick Check-In: Right on Today, tap "Period started today" to start a new cycle cleanly, add +250 ml / +500 ml hydration toward your daily water goal, tap Flow, Pain (0–10), Mood, or Energy (1–5) directly with zero modal required.',
       'Reliable two-person saving: Saving automatically checks whether each day already exists so both accounts stay in sync without conflicts, shows "Saving..." while working, and displays a clear note if you are offline.',
-      'Optional Daily Log: Whenever you want extra detail for a specific day (cramps, BBT temperature, LH strip, water, or notes), tap "Optional daily log" or click any date on the Calendar.',
-      'No guilt, no broken streaks: Skipping daily logs never breaks predictions.',
+      'Optional Daily Log: Whenever you want deeper detail for a specific day (BBT temperature, LH strip, cervical mucus, cravings, or notes), tap "Optional daily log" or click any date on the Calendar. Skipping daily logs never breaks predictions.',
     ],
   },
   {
@@ -64,7 +64,7 @@ const MANUAL_SECTIONS: GuideSection[] = [
       'Dedicated Partner Care View: When the supporting partner logs in, Today opens a Partner Care Dashboard with a direct connect bar (Message, Video call, Voice, Love pulse), her current cycle phase & next-period countdown, and a phase-by-phase action playbook.',
       'Priority Care Alerts: Incoming care signals from her appear at the top of the partner dashboard with one-tap "Call now", "Open chat", and "I’m on it ♡" buttons, plus an advance heads-up when her next period is ~5 days away or pain is elevated.',
       'Send Instant Care & Sweet Notes: The partner can send one-tap support cards (Warm drink, Snacks ready, Sending hug, Call anytime, Rest easy) or type a quick sweet note directly from Today, check off a phase-tailored prep checklist, see her saved comfort favorites & next countdown, or switch to her full tracker view anytime.',
-      'One-tap Care Signals & Comfort Card (Tracker View): Tap Bad cramps, Need snacks, Need a hug, Call tonight, or Quiet rest on Today, and save favorite warm drinks, snacks, and comfort notes without exposing private medical logs.',
+      'Tracker Connect Bar, Care Signals & Comfort Card: On her Today screen, she can message, start a video/voice call, send a quick sweet reply or Love pulse right below her phase Love Note, view the next shared countdown, tap Bad cramps / Need snacks / Need a hug / Call tonight / Quiet rest, and acknowledge incoming partner care notes with "Thank you ♡" or "Call now".',
     ],
   },
   {

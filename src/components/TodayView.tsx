@@ -1,6 +1,24 @@
-import { useState } from 'react';
+import { FormEvent, useState } from 'react';
 import { addDays, format, parseISO, subDays } from 'date-fns';
-import { ArrowRight, BookOpen, CalendarPlus, Check, Droplets, Flame, Heart, Moon, Plus, Sparkles, Thermometer } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarHeart,
+  CalendarPlus,
+  Check,
+  Droplets,
+  Flame,
+  Heart,
+  MessageCircleHeart,
+  Minus,
+  Moon,
+  Phone,
+  Plus,
+  Send,
+  Sparkles,
+  Thermometer,
+  Video,
+} from 'lucide-react';
 import { CycleSnapshot, formatTemp, formatWater } from '../lib/analytics';
 import { APP_OWNER_NAME, APP_PARTNER_NAME } from '../lib/appConfig';
 import { getContextualTips, PHASE_CARE_GUIDES } from '../lib/careContent';
@@ -8,10 +26,36 @@ import { downloadForecastIcs } from '../lib/exports';
 import { AppLang, STRINGS } from '../lib/i18n';
 import { CARE_SIGNAL_OPTIONS, CareSignal, CountdownItem } from '../lib/memoryService';
 import { PHASE_WELLNESS_PLANS } from '../lib/wellnessGuide';
-import { DailyLog, MedicationItem, PHASE_META, ReminderItem, UserProfile } from '../types/health';
+import {
+  DailyFlow,
+  DailyLog,
+  MedicationItem,
+  PHASE_META,
+  ReminderItem,
+  UserProfile,
+} from '../types/health';
 import { ComfortCard } from './ComfortCard';
 import { CycleRing } from './CycleRing';
 import { PartnerCareView } from './PartnerCareView';
+
+const QUICK_FLOW_OPTIONS: { value: DailyFlow; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'spotting', label: 'Spotting' },
+  { value: 'light', label: 'Light' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'heavy', label: 'Heavy' },
+];
+
+const QUICK_MOOD_OPTIONS = [
+  'Calm',
+  'Happy',
+  'Focused',
+  'Energized',
+  'Sensitive',
+  'Anxious',
+  'Irritable',
+  'Low mood',
+];
 
 interface TodayViewProps {
   profile: UserProfile;
@@ -34,8 +78,15 @@ interface TodayViewProps {
   onSendPulse: () => Promise<void>;
   onSendQuickNote: (text: string) => Promise<void>;
   onStartCall: (type: 'video' | 'audio') => void;
+  onQuickUpdateDay: (
+    dateKey: string,
+    patch: Partial<Omit<DailyLog, 'createdAt' | 'updatedAt'>>,
+    options?: { markCycleStart?: boolean; toastMessage?: string },
+  ) => Promise<void>;
   onToggleMedTaken: (dateKey: string, medId: string) => Promise<void>;
-  onSaveComfort: (fields: Pick<UserProfile, 'partnerName' | 'comfortDrink' | 'comfortSnack' | 'comfortItem' | 'comfortNote'>) => Promise<void>;
+  onSaveComfort: (
+    fields: Pick<UserProfile, 'partnerName' | 'comfortDrink' | 'comfortSnack' | 'comfortItem' | 'comfortNote'>,
+  ) => Promise<void>;
   onOpenIntake: () => void;
   onNavigateTab: (tab: 'calendar' | 'analytics' | 'report' | 'reminders' | 'guide' | 'chat' | 'memories') => void;
 }
@@ -61,6 +112,7 @@ export function TodayView({
   onSendPulse,
   onSendQuickNote,
   onStartCall,
+  onQuickUpdateDay,
   onToggleMedTaken,
   onSaveComfort,
   onOpenIntake,
@@ -69,13 +121,31 @@ export function TodayView({
   const t = STRINGS[lang];
   const [careImgFailed, setCareImgFailed] = useState(false);
   const [showTrackerAsPartner, setShowTrackerAsPartner] = useState(false);
+  const [quickNote, setQuickNote] = useState('');
+  const [sendingNote, setSendingNote] = useState(false);
+  const [confirmPeriodStart, setConfirmPeriodStart] = useState(false);
+  const [savingQuickAction, setSavingQuickAction] = useState(false);
 
   const selectedLog = dailyLogs[selectedDateKey];
   const todayKey = snapshot.todayKey;
+  const todayLog = dailyLogs[todayKey];
   const phaseMeta = PHASE_META[snapshot.phase];
   const careGuide = PHASE_CARE_GUIDES[snapshot.phase];
   const wellnessPlan = PHASE_WELLNESS_PLANS[snapshot.phase];
   const pendingIncomingSignals = careSignals.filter((s) => !s.acknowledged && s.ownerId !== uid);
+
+  const partnerName = profile.partnerName || APP_OWNER_NAME;
+  const herName = profile.displayName || APP_PARTNER_NAME;
+
+  const upcomingCountdown = countdowns
+    .map((c) => {
+      const target = parseISO(c.targetDate);
+      const now = parseISO(todayKey);
+      const diffDays = Math.round((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      return { item: c, diffDays };
+    })
+    .filter((entry) => entry.diffDays >= 0)
+    .sort((a, b) => a.diffDays - b.diffDays)[0];
 
   const todayDate = parseISO(todayKey);
   const scrollerDays = Array.from({ length: 14 }, (_, i) => addDays(subDays(todayDate, 11), i));
@@ -110,11 +180,11 @@ export function TodayView({
   if (isOwner && !showTrackerAsPartner) {
     return (
       <PartnerCareView
-        myName={profile.partnerName || APP_OWNER_NAME}
-        partnerName={profile.displayName || APP_PARTNER_NAME}
+        myName={partnerName}
+        partnerName={herName}
         profile={profile}
         snapshot={snapshot}
-        todayLog={dailyLogs[todayKey]}
+        todayLog={todayLog}
         careSignals={careSignals}
         countdowns={countdowns}
         uid={uid}
@@ -130,12 +200,104 @@ export function TodayView({
     );
   }
 
+  const waterGoalMl = profile.dailyWaterGoalMl || 2200;
+  const currentWaterMl = selectedLog?.waterMl ?? 0;
+  const waterPct = Math.min(100, Math.round((currentWaterMl / waterGoalMl) * 100));
+  const currentFlow: DailyFlow = selectedLog?.flow || 'none';
+  const currentPain = selectedLog?.painLevel ?? 0;
+  const currentEnergy = selectedLog?.energy ?? 3;
+  const currentMoods = selectedLog?.moods || [];
+  const canStartPeriodToday = !todayLog || todayLog.flow === 'none';
+
+  const handleSubmitQuickNote = async (e: FormEvent) => {
+    e.preventDefault();
+    const text = quickNote.trim();
+    if (!text) return;
+    setSendingNote(true);
+    try {
+      await onSendQuickNote(text);
+      setQuickNote('');
+    } finally {
+      setSendingNote(false);
+    }
+  };
+
+  const handleAdjustWater = async (deltaMl: number) => {
+    if (savingQuickAction) return;
+    const nextMl = Math.max(0, Math.min(8000, currentWaterMl + deltaMl));
+    setSavingQuickAction(true);
+    try {
+      await onQuickUpdateDay(selectedDateKey, { waterMl: nextMl });
+    } finally {
+      setSavingQuickAction(false);
+    }
+  };
+
+  const handleSelectQuickFlow = async (flow: DailyFlow) => {
+    if (savingQuickAction) return;
+    setSavingQuickAction(true);
+    try {
+      await onQuickUpdateDay(selectedDateKey, { flow });
+    } finally {
+      setSavingQuickAction(false);
+    }
+  };
+
+  const handleAdjustPain = async (delta: number) => {
+    if (savingQuickAction) return;
+    const nextPain = Math.max(0, Math.min(10, currentPain + delta));
+    setSavingQuickAction(true);
+    try {
+      await onQuickUpdateDay(selectedDateKey, { painLevel: nextPain });
+    } finally {
+      setSavingQuickAction(false);
+    }
+  };
+
+  const handleToggleMood = async (mood: string) => {
+    if (savingQuickAction) return;
+    const nextMoods = currentMoods.includes(mood)
+      ? currentMoods.filter((m) => m !== mood)
+      : [...currentMoods, mood].slice(0, 15);
+    setSavingQuickAction(true);
+    try {
+      await onQuickUpdateDay(selectedDateKey, { moods: nextMoods });
+    } finally {
+      setSavingQuickAction(false);
+    }
+  };
+
+  const handleSetEnergy = async (level: number) => {
+    if (savingQuickAction) return;
+    setSavingQuickAction(true);
+    try {
+      await onQuickUpdateDay(selectedDateKey, { energy: level });
+    } finally {
+      setSavingQuickAction(false);
+    }
+  };
+
+  const handleConfirmPeriodStartedToday = async () => {
+    setSavingQuickAction(true);
+    try {
+      await onQuickUpdateDay(
+        todayKey,
+        { flow: 'medium' },
+        { markCycleStart: true, toastMessage: 'New cycle started today — take good care ♡' },
+      );
+      onSelectDate(todayKey);
+      setConfirmPeriodStart(false);
+    } finally {
+      setSavingQuickAction(false);
+    }
+  };
+
   return (
-    <div className="space-y-8 animate-fade-in">
+    <div className="space-y-7 animate-fade-in">
       {isOwner && showTrackerAsPartner && (
         <div className="px-4 py-2.5 rounded-xl bg-[#EAF1EC] border border-[#C9D9CF] flex items-center justify-between gap-3">
           <p className="text-xs text-[#2F4A3A]">
-            Viewing {profile.displayName || APP_PARTNER_NAME}&apos;s full tracking screen.
+            Viewing {herName}&apos;s full tracking screen.
           </p>
           <button
             type="button"
@@ -146,15 +308,17 @@ export function TodayView({
           </button>
         </div>
       )}
-      {/* Greeting + Primary Monthly Check-Up CTA */}
+
+      {/* Greeting + Primary Check-Up, Daily Log & Relief Actions */}
       <section className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="text-xs text-[#6B5F56] font-mono-nums">
-              {format(parseISO(todayKey), 'EEEE, MMMM d, yyyy')} · <span className="font-tamil">{phaseMeta.tamilLabel}</span>
+              {format(parseISO(todayKey), 'EEEE, MMMM d, yyyy')} ·{' '}
+              <span className="font-tamil">{phaseMeta.tamilLabel}</span>
             </p>
             <h1 className="font-display text-3xl sm:text-4xl text-[#2B2420] leading-tight mt-1">
-              {t.hello}, {profile.displayName || APP_PARTNER_NAME}
+              {t.hello}, {herName}
             </h1>
             <p className="text-xs text-[#964555] mt-1 inline-flex items-center gap-1.5 font-display italic">
               <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E]" />
@@ -187,44 +351,142 @@ export function TodayView({
               <Flame className="w-4 h-4" />
               <span>{t.reliefMode}</span>
             </button>
+            {canStartPeriodToday && !confirmPeriodStart && (
+              <button
+                type="button"
+                onClick={() => setConfirmPeriodStart(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F9EBEF] border border-[#E9CFD6] text-[#964555] text-sm font-medium hover:bg-[#F2DCE3] transition-colors min-h-[44px] whitespace-nowrap"
+              >
+                <Droplets className="w-4 h-4" />
+                <span>Period started today</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Phase-aware love note */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-[#F9EBEF]/75 border border-[#E9CFD6]">
-          <div className="flex items-start gap-2.5">
-            <Heart className="w-4 h-4 fill-[#B85D6E] text-[#B85D6E] mt-0.5 shrink-0" />
-            <div className="space-y-0.5">
-              <p className="font-display italic text-sm text-[#6B2F3B] leading-relaxed">
-                {snapshot.phase === 'menstrual'
-                  ? `“Rest softly today, ${profile.displayName || APP_PARTNER_NAME}. Let me bring the warm tea, your favorite snack, and take everything slow with you.”`
-                  : snapshot.phase === 'follicular'
-                  ? `“Your bright energy is rising again, ${profile.displayName || APP_PARTNER_NAME} — I’m always cheering for everything you dream up this week.”`
-                  : snapshot.phase === 'ovulatory'
-                  ? `“You’re glowing inside and out today, ${profile.displayName || APP_PARTNER_NAME}. Hope you feel as loved and cherished as you truly are.”`
-                  : `“Be extra gentle with yourself these days, ${profile.displayName || APP_PARTNER_NAME}. No pressure, no rush — I’m always right here by your side.”`}
-              </p>
-              <p className="text-[11px] text-[#964555]">
-                — {profile.partnerName || APP_OWNER_NAME}
-                {hasCycleAnchor && snapshot.predictedNextPeriod ? (
-                  <>
-                    {' · '}Next check-up around{' '}
-                    <span className="font-mono-nums font-medium">{format(parseISO(snapshot.predictedNextPeriod), 'MMM d')}</span>
-                  </>
-                ) : (
-                  <> · Tap Monthly check-up anytime you&apos;re ready</>
-                )}
-              </p>
+        {/* Inline Safe Confirmation for 1-Tap Period Start */}
+        {confirmPeriodStart && (
+          <div className="px-4 py-3.5 rounded-2xl bg-[#F9EBEF] border border-[#B85D6E]/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-[#6B2F3B] leading-relaxed">
+              Mark <strong>today ({format(parseISO(todayKey), 'MMM d')})</strong> as Day 1 of a new cycle? You can adjust flow and details anytime.
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={savingQuickAction}
+                onClick={() => void handleConfirmPeriodStartedToday()}
+                className="px-4 py-2 rounded-xl bg-[#B85D6E] text-white text-xs font-medium hover:bg-[#964555] disabled:opacity-60 min-h-[38px]"
+              >
+                {savingQuickAction ? 'Saving...' : 'Yes, start cycle today'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmPeriodStart(false)}
+                className="px-3.5 py-2 rounded-xl bg-white border border-[#E9CFD6] text-xs font-medium text-[#6B5F56] min-h-[38px]"
+              >
+                Cancel
+              </button>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('guide')}
-            className="inline-flex items-center gap-1 text-xs text-[#964555] font-medium hover:underline underline-offset-4 whitespace-nowrap self-start sm:self-center shrink-0"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            User guide
-          </button>
+        )}
+
+        {/* Phase-aware Love Note + Instant Connect with Partner */}
+        <div className="p-5 rounded-2xl bg-[#F9EBEF]/75 border border-[#E9CFD6] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Heart className="w-4 h-4 fill-[#B85D6E] text-[#B85D6E] mt-0.5 shrink-0" />
+              <div className="space-y-0.5">
+                <p className="font-display italic text-sm sm:text-base text-[#6B2F3B] leading-relaxed">
+                  {snapshot.phase === 'menstrual'
+                    ? `“Rest softly today, ${herName}. Let me bring the warm tea, your favorite snack, and take everything slow with you.”`
+                    : snapshot.phase === 'follicular'
+                    ? `“Your bright energy is rising again, ${herName} — I’m always cheering for everything you dream up this week.”`
+                    : snapshot.phase === 'ovulatory'
+                    ? `“You’re glowing inside and out today, ${herName}. Hope you feel as loved and cherished as you truly are.”`
+                    : `“Be extra gentle with yourself these days, ${herName}. No pressure, no rush — I’m always right here by your side.”`}
+                </p>
+                <p className="text-[11px] text-[#964555]">
+                  — {partnerName}
+                  {hasCycleAnchor && snapshot.predictedNextPeriod ? (
+                    <>
+                      {' · '}Next check-up around{' '}
+                      <span className="font-mono-nums font-medium">
+                        {format(parseISO(snapshot.predictedNextPeriod), 'MMM d')}
+                      </span>
+                    </>
+                  ) : (
+                    <> · Tap Monthly check-up anytime you&apos;re ready</>
+                  )}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('guide')}
+              className="inline-flex items-center gap-1 text-xs text-[#964555] font-medium hover:underline underline-offset-4 whitespace-nowrap self-start shrink-0"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              User guide
+            </button>
+          </div>
+
+          {/* Direct Connect Strip & Sweet Reply */}
+          <div className="pt-3 border-t border-[#E9CFD6]/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigateTab('chat')}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E9CFD6] text-xs font-medium text-[#964555] hover:bg-[#FAF6F1] min-h-[40px] whitespace-nowrap"
+              >
+                <MessageCircleHeart className="w-3.5 h-3.5" />
+                <span>Chat with {partnerName}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onStartCall('video')}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2B2420] text-white text-xs font-medium hover:bg-[#3F3631] min-h-[40px] whitespace-nowrap"
+              >
+                <Video className="w-3.5 h-3.5" />
+                <span>{t.videoCall}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onStartCall('audio')}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E9CFD6] text-xs font-medium text-[#2B2420] hover:bg-[#FAF6F1] min-h-[40px] whitespace-nowrap"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#4E6E5B]" />
+                <span>{t.voiceCall}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void onSendPulse()}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#B85D6E] text-white text-xs font-medium hover:bg-[#964555] min-h-[40px] whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{t.thinkingOfYou}</span>
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleSubmitQuickNote(e)} className="flex gap-2 flex-1 lg:max-w-sm">
+              <input
+                type="text"
+                maxLength={300}
+                value={quickNote}
+                onChange={(e) => setQuickNote(e.target.value)}
+                placeholder={`${t.writeMessage} ${partnerName}...`}
+                className="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-[#E9CFD6] text-xs bg-white focus:border-[#B85D6E] focus:outline-none min-h-[40px]"
+              />
+              <button
+                type="submit"
+                disabled={sendingNote || !quickNote.trim()}
+                aria-label="Send sweet note"
+                className="inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl bg-[#964555] text-white text-xs font-medium hover:bg-[#7D3644] disabled:opacity-50 min-h-[40px] shrink-0"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{sendingNote ? '...' : 'Send'}</span>
+              </button>
+            </form>
+          </div>
         </div>
 
         {/* Hero Cycle Anchor + Phase Summary */}
@@ -263,7 +525,7 @@ export function TodayView({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5 border-t border-[#EFE7DD]">
               <div>
-                <p className="text-xs text-[#6B5F56] mb-1">Next period</p>
+                <p className="text-xs text-[#6B5F56] mb-1">{t.nextPeriod}</p>
                 <p className="font-mono-nums text-lg font-medium text-[#2B2420]">
                   {snapshot.predictedNextPeriod ? format(parseISO(snapshot.predictedNextPeriod), 'MMM d') : '—'}
                 </p>
@@ -274,7 +536,7 @@ export function TodayView({
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#6B5F56] mb-1">Fertile window</p>
+                <p className="text-xs text-[#6B5F56] mb-1">{t.fertileWindow}</p>
                 <p className="font-mono-nums text-lg font-medium text-[#4E6E5B]">
                   {snapshot.fertileStart && snapshot.fertileEnd
                     ? `${format(parseISO(snapshot.fertileStart), 'MMM d')}–${format(parseISO(snapshot.fertileEnd), 'd')}`
@@ -285,14 +547,14 @@ export function TodayView({
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#6B5F56] mb-1">Cycle avg</p>
+                <p className="text-xs text-[#6B5F56] mb-1">{t.cycleAvg}</p>
                 <p className="font-mono-nums text-lg font-medium text-[#2B2420]">{snapshot.avgCycleLength} d</p>
                 <p className="text-[11px] text-[#6B5F56] font-mono-nums mt-0.5">
                   {snapshot.stdDevCycleLength > 0 ? `±${snapshot.stdDevCycleLength}d var` : snapshot.regularityLabel}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#6B5F56] mb-1">Period avg</p>
+                <p className="text-xs text-[#6B5F56] mb-1">{t.periodAvg}</p>
                 <p className="font-mono-nums text-lg font-medium text-[#2B2420]">{snapshot.avgPeriodLength} d</p>
                 <p className="text-[11px] text-[#6B5F56] mt-0.5 capitalize">{profile.typicalFlow} flow</p>
               </div>
@@ -334,24 +596,32 @@ export function TodayView({
         </div>
       </section>
 
-      {/* Incoming Care Signal Alert (instant notification banner) */}
+      {/* Incoming Care Signal Alert (from Partner) */}
       {pendingIncomingSignals.length > 0 && (
         <section className="space-y-2.5">
           {pendingIncomingSignals.map((sig) => (
             <div
               key={sig.id}
-              className="p-4 rounded-2xl bg-[#F9EBEF] border border-[#B85D6E]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="p-4 sm:p-5 rounded-2xl bg-[#F9EBEF] border border-[#B85D6E]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="flex items-start gap-2.5">
                 <Heart className="w-4 h-4 fill-[#B85D6E] text-[#B85D6E] mt-0.5 shrink-0" />
                 <div>
                   <p className="text-xs font-semibold text-[#964555]">
-                    {sig.senderName} sent a care signal
+                    {sig.senderName} sent a care note
                   </p>
-                  <p className="text-sm text-[#2B2420] font-medium">{sig.label}</p>
+                  <p className="text-sm sm:text-base text-[#2B2420] font-medium">{sig.label}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onStartCall('audio')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E9CFD6] text-xs font-medium text-[#2B2420] hover:bg-[#FAF6F1] min-h-[38px]"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#4E6E5B]" />
+                  Call now
+                </button>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('chat')}
@@ -362,9 +632,9 @@ export function TodayView({
                 <button
                   type="button"
                   onClick={() => void onAckCareSignal(sig.id)}
-                  className="px-3.5 py-2 rounded-xl bg-[#B85D6E] text-white text-xs font-medium hover:bg-[#964555] min-h-[38px]"
+                  className="px-4 py-2 rounded-xl bg-[#B85D6E] text-white text-xs font-medium hover:bg-[#964555] min-h-[38px]"
                 >
-                  I’m on it ♡
+                  {isOwner ? 'I’m on it ♡' : 'Thank you ♡'}
                 </button>
               </div>
             </div>
@@ -372,40 +642,19 @@ export function TodayView({
         </section>
       )}
 
-      {/* Partner Care Autopilot Nudge */}
-      {isOwner && (
-        <section className="px-5 py-4 rounded-2xl bg-[#EAF1EC] border border-[#C9D9CF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <p className="text-[11px] font-semibold text-[#2F4A3A] uppercase tracking-wider">
-              Partner care autopilot
-            </p>
-            <p className="text-sm text-[#2B2420] leading-relaxed">
-              {snapshot.daysUntilNextPeriod !== null &&
-              snapshot.daysUntilNextPeriod >= 0 &&
-              snapshot.daysUntilNextPeriod <= 4
-                ? `Heads up: ${profile.displayName || APP_PARTNER_NAME}’s next period may start in ~${snapshot.daysUntilNextPeriod === 0 ? 'today' : `${snapshot.daysUntilNextPeriod} days`}. ${wellnessPlan.partnerNudge}`
-                : wellnessPlan.partnerNudge}
+      {/* One-Tap Care Signals to Partner */}
+      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-5 sm:p-6 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg text-[#2B2420]">{t.careSignalsTitle}</h2>
+            <p className="text-xs text-[#6B5F56]">
+              Let {partnerName} know how you feel in one tap — alerts his screen and drops into chat.
             </p>
           </div>
           <button
             type="button"
             onClick={() => void onSendPulse()}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#4E6E5B] text-white text-xs font-medium hover:bg-[#3E5A49] shrink-0 min-h-[40px]"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Send love pulse
-          </button>
-        </section>
-      )}
-
-      {/* One-Tap Care Signals + Thinking of You Pulse */}
-      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg text-[#2B2420]">{t.careSignalsTitle}</h2>
-          <button
-            type="button"
-            onClick={() => void onSendPulse()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F9EBEF] text-[#964555] text-xs font-medium hover:bg-[#F2DCE3]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F9EBEF] text-[#964555] text-xs font-medium hover:bg-[#F2DCE3] self-start sm:self-auto whitespace-nowrap min-h-[38px]"
           >
             <Sparkles className="w-3.5 h-3.5" />
             {t.thinkingOfYou}
@@ -417,7 +666,7 @@ export function TodayView({
               key={opt.key}
               type="button"
               onClick={() => void onSendCareSignal(opt.key, opt.label)}
-              className="px-3.5 py-2 rounded-xl border border-[#E8DFD5] bg-[#FAF6F1]/70 text-xs font-medium text-[#2B2420] hover:bg-[#F9EBEF] hover:border-[#E9CFD6] hover:text-[#964555] transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
+              className="px-3.5 py-2 rounded-xl border border-[#E8DFD5] bg-[#FAF6F1]/70 text-xs font-medium text-[#2B2420] hover:bg-[#F9EBEF] hover:border-[#E9CFD6] hover:text-[#964555] transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
             >
               {opt.short}
             </button>
@@ -425,8 +674,267 @@ export function TodayView({
         </div>
       </section>
 
-      {/* Partner Comfort Card */}
-      <ComfortCard profile={profile} snapshot={snapshot} onSaveComfort={onSaveComfort} />
+      {/* One-Tap Today Check-In (Hydration, Flow, Pain, Mood, Energy) */}
+      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p className="text-xs text-[#6B5F56] font-mono-nums">
+              Quick check-in ·{' '}
+              {selectedDateKey === todayKey
+                ? 'Today'
+                : format(parseISO(selectedDateKey), 'EEE, MMM d')}
+            </p>
+            <h2 className="font-display text-xl text-[#2B2420]">
+              How are you feeling right now?
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenLog(selectedDateKey)}
+            className="text-xs font-medium text-[#964555] hover:underline underline-offset-4 self-start sm:self-auto whitespace-nowrap"
+          >
+            Open full daily sheet (BBT / LH / Notes) →
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2 border-t border-[#EFE7DD]">
+          {/* Left: Hydration Goal Bar + Quick Flow + Pain Stepper */}
+          <div className="lg:col-span-6 space-y-5">
+            {/* Hydration Bar */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[#2B2420] inline-flex items-center gap-1.5">
+                  <Droplets className="w-3.5 h-3.5 text-[#4E6E5B]" />
+                  Hydration
+                </span>
+                <span className="font-mono-nums text-[#4E6E5B] font-medium">
+                  {formatWater(currentWaterMl, profile.preferredWaterUnit)} /{' '}
+                  {formatWater(waterGoalMl, profile.preferredWaterUnit)} ({waterPct}%)
+                </span>
+              </div>
+              <div className="h-2.5 rounded-full bg-[#EFE7DD] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#4E6E5B] transition-all duration-300"
+                  style={{ width: `${waterPct}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={savingQuickAction}
+                  onClick={() => void handleAdjustWater(250)}
+                  className="px-3 py-1.5 rounded-xl bg-[#EAF1EC] border border-[#C9D9CF] text-xs font-medium text-[#2F4A3A] hover:bg-[#DCE9DF] min-h-[38px] whitespace-nowrap"
+                >
+                  +250 ml glass
+                </button>
+                <button
+                  type="button"
+                  disabled={savingQuickAction}
+                  onClick={() => void handleAdjustWater(500)}
+                  className="px-3 py-1.5 rounded-xl bg-[#EAF1EC] border border-[#C9D9CF] text-xs font-medium text-[#2F4A3A] hover:bg-[#DCE9DF] min-h-[38px] whitespace-nowrap"
+                >
+                  +500 ml bottle
+                </button>
+                {currentWaterMl > 0 && (
+                  <button
+                    type="button"
+                    disabled={savingQuickAction}
+                    onClick={() => void handleAdjustWater(-250)}
+                    className="px-3 py-1.5 rounded-xl border border-[#E8DFD5] text-xs text-[#6B5F56] hover:bg-[#FAF6F1] min-h-[38px]"
+                  >
+                    −250 ml
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Quick Flow Selector */}
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-[#2B2420]">Flow level</p>
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_FLOW_OPTIONS.map((opt) => {
+                  const active = currentFlow === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={savingQuickAction}
+                      onClick={() => void handleSelectQuickFlow(opt.value)}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors min-h-[38px] ${
+                        active
+                          ? 'bg-[#B85D6E] border-[#B85D6E] text-white'
+                          : 'bg-[#FAF6F1]/70 border-[#E8DFD5] text-[#2B2420] hover:bg-[#F9EBEF]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Pain Comfort Stepper */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div>
+                <p className="text-xs font-medium text-[#2B2420]">Cramp / pain level</p>
+                <p className="text-[11px] text-[#6B5F56] font-mono-nums">
+                  {currentPain === 0
+                    ? '0/10 · Comfortable'
+                    : currentPain <= 3
+                    ? `${currentPain}/10 · Mild`
+                    : currentPain <= 6
+                    ? `${currentPain}/10 · Moderate`
+                    : `${currentPain}/10 · Strong — take it easy`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Decrease pain level"
+                  disabled={savingQuickAction || currentPain <= 0}
+                  onClick={() => void handleAdjustPain(-1)}
+                  className="w-10 h-10 rounded-xl border border-[#E8DFD5] bg-[#FAF6F1] flex items-center justify-center text-[#2B2420] hover:bg-[#F3ECE3] disabled:opacity-40"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="font-mono-nums text-base font-semibold text-[#2B2420] w-8 text-center">
+                  {currentPain}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Increase pain level"
+                  disabled={savingQuickAction || currentPain >= 10}
+                  onClick={() => void handleAdjustPain(1)}
+                  className="w-10 h-10 rounded-xl border border-[#E8DFD5] bg-[#FAF6F1] flex items-center justify-center text-[#2B2420] hover:bg-[#F3ECE3] disabled:opacity-40"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+                {currentPain >= 4 && (
+                  <button
+                    type="button"
+                    onClick={onOpenReliefMode}
+                    className="ml-1 inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#F2ECF1] border border-[#D9CBD8] text-xs font-medium text-[#6E506B] min-h-[40px] whitespace-nowrap"
+                  >
+                    <Flame className="w-3.5 h-3.5" />
+                    Relief mode
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Mood Check-In + Energy Level */}
+          <div className="lg:col-span-6 space-y-5">
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-[#2B2420]">Mood check-in</p>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_MOOD_OPTIONS.map((mood) => {
+                  const active = currentMoods.includes(mood);
+                  return (
+                    <button
+                      key={mood}
+                      type="button"
+                      disabled={savingQuickAction}
+                      onClick={() => void handleToggleMood(mood)}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors min-h-[38px] ${
+                        active
+                          ? 'bg-[#2B2420] border-[#2B2420] text-white'
+                          : 'bg-[#FAF6F1]/70 border-[#E8DFD5] text-[#2B2420] hover:bg-[#F3ECE3]'
+                      }`}
+                    >
+                      {mood}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <p className="font-medium text-[#2B2420]">Energy today</p>
+                <span className="font-mono-nums text-[#6B5F56]">{currentEnergy}/5</span>
+              </div>
+              <div className="grid grid-cols-5 gap-2">
+                {[
+                  { lvl: 1, label: 'Very low' },
+                  { lvl: 2, label: 'Low' },
+                  { lvl: 3, label: 'Steady' },
+                  { lvl: 4, label: 'Good' },
+                  { lvl: 5, label: 'High' },
+                ].map((opt) => {
+                  const active = currentEnergy === opt.lvl;
+                  return (
+                    <button
+                      key={opt.lvl}
+                      type="button"
+                      disabled={savingQuickAction}
+                      onClick={() => void handleSetEnergy(opt.lvl)}
+                      className={`py-2 px-1.5 rounded-xl border text-center transition-colors min-h-[44px] ${
+                        active
+                          ? 'bg-[#4E6E5B] border-[#4E6E5B] text-white'
+                          : 'bg-[#FAF6F1]/70 border-[#E8DFD5] text-[#2B2420] hover:bg-[#EAF1EC]'
+                      }`}
+                    >
+                      <span className="block font-mono-nums text-xs font-semibold">{opt.lvl}</span>
+                      <span className={`block text-[10px] truncate ${active ? 'text-white/90' : 'text-[#6B5F56]'}`}>
+                        {opt.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Partner Comfort Card + Next Shared Countdown */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="lg:col-span-8">
+          <ComfortCard profile={profile} snapshot={snapshot} onSaveComfort={onSaveComfort} />
+        </div>
+        <div className="lg:col-span-4 bg-white border border-[#E8DFD5] rounded-2xl p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <p className="text-xs text-[#6B5F56] inline-flex items-center gap-1.5">
+              <CalendarHeart className="w-3.5 h-3.5 text-[#B85D6E]" />
+              Our shared countdown
+            </p>
+            {upcomingCountdown ? (
+              <div className="space-y-1.5 pt-1">
+                <p className="font-display text-2xl text-[#2B2420] leading-snug">
+                  {upcomingCountdown.item.emoji || '♡'} {upcomingCountdown.item.title}
+                </p>
+                <p className="font-mono-nums text-sm font-semibold text-[#964555]">
+                  {upcomingCountdown.diffDays === 0
+                    ? 'Happening today!'
+                    : `${upcomingCountdown.diffDays} ${
+                        upcomingCountdown.diffDays === 1 ? 'day' : 'days'
+                      } to go`}
+                </p>
+                <p className="text-xs text-[#6B5F56] font-mono-nums">
+                  {format(parseISO(upcomingCountdown.item.targetDate), 'MMMM d, yyyy')}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5 pt-1">
+                <p className="font-display text-xl text-[#2B2420]">Add a special date</p>
+                <p className="text-xs text-[#6B5F56] leading-relaxed">
+                  Track your next date, trip, or anniversary in your private Memory Vault so you both see the countdown here.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateTab('memories')}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FAF6F1] border border-[#E8DFD5] text-xs font-medium text-[#2B2420] hover:bg-[#F9EBEF] hover:border-[#E9CFD6] hover:text-[#964555] transition-colors min-h-[42px]"
+          >
+            <CalendarHeart className="w-3.5 h-3.5" />
+            Open Memory Vault
+          </button>
+        </div>
+      </section>
 
       {/* Cycle-Synced Daily Wellness (South Indian & Global Home-Friendly) */}
       <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
@@ -466,17 +974,17 @@ export function TodayView({
         </div>
       </section>
 
-      {/* Horizontal 14-day quick scroller + Selected Day Entry (optional daily detail) */}
+      {/* Horizontal 14-day quick scroller + Selected Day Entry */}
       <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-xl text-[#2B2420]">
-              Recent days <span className="text-sm font-sans font-normal text-[#6B5F56]">(optional daily detail)</span>
+              Recent days <span className="text-sm font-sans font-normal text-[#6B5F56]">(tap any day to inspect or update)</span>
             </h2>
             <p className="text-xs text-[#6B5F56] mt-0.5">
               {selectedLog
                 ? `Flow: ${selectedLog.flow} · Pain: ${selectedLog.painLevel}/10 · Energy: ${selectedLog.energy}/5`
-                : 'Click any date to add optional daily symptoms, BBT, or notes.'}
+                : 'Click any date to log symptoms, BBT, hydration, or notes.'}
             </p>
           </div>
           <button
@@ -587,10 +1095,10 @@ export function TodayView({
 
           <div className="p-6 space-y-4 flex-1">
             <ul className="space-y-1.5 text-sm text-[#2B2420] leading-relaxed">
-              {tips.map((t, i) => (
+              {tips.map((tip, i) => (
                 <li key={i} className="flex items-start gap-2">
                   <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#4E6E5B] shrink-0" />
-                  <span>{t}</span>
+                  <span>{tip}</span>
                 </li>
               ))}
             </ul>

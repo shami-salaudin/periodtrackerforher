@@ -603,6 +603,57 @@ function ThuliApp() {
     showToast(markCycleStart ? 'Log saved & new cycle started' : 'Daily log saved');
   };
 
+  const handleQuickUpdateDay = async (
+    dateKey: string,
+    patch: Partial<Omit<DailyLog, 'createdAt' | 'updatedAt'>>,
+    options?: { markCycleStart?: boolean; toastMessage?: string },
+  ) => {
+    const existing = dailyLogs[dateKey];
+    const updatedLog: Omit<DailyLog, 'createdAt' | 'updatedAt'> = {
+      ...(existing || {}),
+      ownerId: uid,
+      dateKey,
+      flow: patch.flow ?? existing?.flow ?? 'none',
+      painLevel: patch.painLevel ?? existing?.painLevel ?? 0,
+      energy: patch.energy ?? existing?.energy ?? 3,
+      stress: patch.stress ?? existing?.stress ?? 2,
+      ...patch,
+    };
+    await saveSpaceDailyLog(spaceId, uid, updatedLog, Boolean(existing));
+    setDailyLogs((prev) => ({ ...prev, [dateKey]: updatedLog }));
+
+    if (options?.markCycleStart && !cycles.some((c) => c.startDate === dateKey)) {
+      const newCycle: CycleRecord = {
+        id: `cyc-${dateKey.replace(/-/g, '')}-${Math.random().toString(36).slice(2, 5)}`,
+        ownerId: uid,
+        startDate: dateKey,
+        periodLength: profile.typicalPeriodLength || 5,
+        overallFlow:
+          updatedLog.flow === 'heavy' ? 'heavy' : updatedLog.flow === 'light' ? 'light' : 'moderate',
+        peakPain: updatedLog.painLevel,
+        notes: '',
+      };
+      await saveSpaceCycle(spaceId, uid, newCycle, false);
+      setCycles((prev) =>
+        [...prev, newCycle].sort((a, b) => a.startDate.localeCompare(b.startDate)),
+      );
+      const updatedProfile: UserProfile = {
+        ...profile,
+        lastPeriodStartDate:
+          !profile.lastPeriodStartDate || dateKey >= profile.lastPeriodStartDate
+            ? dateKey
+            : profile.lastPeriodStartDate,
+      };
+      await saveSpaceProfile(spaceId, uid, updatedProfile, profileExists);
+      setProfile(updatedProfile);
+      setProfileExists(true);
+    }
+
+    if (options?.toastMessage) {
+      showToast(options.toastMessage, 'success');
+    }
+  };
+
   const handleDeleteDailyLog = async (dateKey: string) => {
     await deleteSpaceDailyLog(spaceId, dateKey);
     setDailyLogs((prev) => {
@@ -1144,6 +1195,7 @@ function ThuliApp() {
               onSendPulse={handleSendPulse}
               onSendQuickNote={handleSendQuickNote}
               onStartCall={(type) => setOutgoingCallType(type)}
+              onQuickUpdateDay={handleQuickUpdateDay}
               onToggleMedTaken={handleToggleMedTaken}
               onSaveComfort={handleSaveComfort}
               onOpenIntake={() => setShowIntakeModal(true)}

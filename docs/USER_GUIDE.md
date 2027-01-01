@@ -20,8 +20,9 @@ Everything you and your partner need for calm, private cycle tracking, daily car
 
 ## 03. Once-a-Month Check-Up vs. Optional Daily Logs
 - **Monthly Check-Up (recommended):** Tap **Monthly check-up** after a period starts or ends. In 4 calm steps, pick the start date, tap each day’s flow level, rate peak pain and remedies, summarize sleep/stress/mood, tag triggers, and tap **Complete check-up**.
+- **1-Tap Period Start & Quick Check-In:** Right on **Today**, tap **Period started today** to begin a cycle safely, log **+250 ml / +500 ml** water toward your daily hydration goal, or tap Flow, Pain (`0–10`), Mood, and Energy (`1–5`) in one touch.
 - **Reliable Two-Person Saving:** Saving checks whether each record already exists so both accounts stay synced without conflicts, shows **Saving…** while working, and displays a clear note if offline.
-- **Optional Daily Log:** Whenever extra detail is helpful (cramps, BBT temperature, LH strip, water, or notes), tap **Optional daily log** or click any date on the Calendar. Skipping daily logs never breaks predictions.
+- **Optional Daily Log:** Whenever deeper detail is helpful (BBT temperature, LH strip, cervical mucus, cravings, or notes), tap **Optional daily log** or click any date on the Calendar. Skipping daily logs never breaks predictions.
 
 ## 04. Secret Chat, Voice Notes, Photos & Video Calls
 - **Real-Time Chat:** Read double-checkmarks, live “typing…” indicator, reply-to quotes, emoji reactions, and delete for your own messages.
@@ -35,7 +36,7 @@ Everything you and your partner need for calm, private cycle tracking, daily car
 - **Dedicated Partner Care View:** When the supporting partner logs in, **Today** opens a Partner Care Dashboard with quick connect buttons (**Message**, **Video call**, **Voice**, **Love pulse**), her live cycle snapshot & next-period countdown, and a phase-by-phase action playbook.
 - **Priority Care Alerts:** Incoming care signals appear at the top with **Call now**, **Open chat**, and **I’m on it ♡** buttons, plus advance heads-up alerts when her next period is ~5 days away or pain is elevated.
 - **Send Instant Care & Sweet Notes:** Send one-tap partner signals (**Warm drink**, **Snacks ready**, **Sending hug**, **Call anytime**, **Rest easy**) or a quick sweet note straight from Today, check off the phase-tailored prep checklist, view her saved comfort favorites & next countdown, or switch to her full tracker view anytime.
-- **One-Tap Care Signals & Comfort Card (Tracker View):** Tap **Bad cramps**, **Need snacks**, **Need a hug**, **Call tonight**, or **Quiet rest**, and save favorite drinks, snacks, and comfort notes without exposing private medical logs.
+- **Tracker Connect Bar, Care Signals & Comfort Card:** On her Today screen, she can message, start a video/voice call, send a quick sweet reply or Love pulse right below her phase Love Note, see the next shared countdown, tap **Bad cramps / Need snacks / Need a hug / Call tonight / Quiet rest**, and respond to incoming partner notes with **Thank you ♡** or **Call now**.
 
 ## 06. Cycle-Synced Wellness & Guided Relief Mode
 - **Daily Wellness Card (Today):** Tailored South Indian and home-friendly food (rasam, ragi malt, tender coconut, dates, chamomile/tulsi tea, etc.), movement, sleep, and skin tips adapted to Menstrual, Follicular, Ovulatory, and Luteal phases.
