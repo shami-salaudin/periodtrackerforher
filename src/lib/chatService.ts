@@ -321,6 +321,7 @@ export async function addIceCandidateDoc(
   role: 'caller' | 'callee',
   candidate: RTCIceCandidate,
 ): Promise<void> {
+  if (!candidate.candidate || !candidate.candidate.trim()) return;
   const sub = role === 'caller' ? 'callerCandidates' : 'calleeCandidates';
   const id = `cand-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const payload: Record<string, unknown> = {
@@ -358,8 +359,14 @@ export async function startCallOffer(
   await pc.setLocalDescription(offer);
 
   const path = `spaces/${spaceId}/calls/${ACTIVE_CALL_ID}`;
+  const callRef = doc(db, 'spaces', spaceId, 'calls', ACTIVE_CALL_ID);
   try {
-    await setDoc(doc(db, 'spaces', spaceId, 'calls', ACTIVE_CALL_ID), {
+    // Delete any stale ended/previous call document first so setDoc hits `allow create`
+    // cleanly for either member instead of colliding with immutable update rules.
+    await deleteDoc(callRef).catch(() => {
+      // Ignore if no previous call doc exists
+    });
+    await setDoc(callRef, {
       spaceId,
       ownerId: user.uid,
       callerEmail: (user.email || '').trim().toLowerCase(),

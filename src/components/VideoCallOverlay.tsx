@@ -30,6 +30,46 @@ interface VideoCallOverlayProps {
   onClose: () => void;
 }
 
+function describeCallError(err: unknown): string {
+  const rawMessage = err instanceof Error ? err.message : String(err ?? '');
+  const domName =
+    typeof err === 'object' && err !== null && 'name' in err
+      ? String((err as { name?: unknown }).name ?? '')
+      : '';
+
+  // Distinguish Firestore signaling errors from browser camera/mic permissions
+  const isFirestoreError =
+    rawMessage.includes('"operationType"') ||
+    /missing or insufficient permissions|permission-denied/i.test(rawMessage);
+  if (isFirestoreError) {
+    return 'Could not connect to the private call room (account permission issue). Please refresh the page and try again.';
+  }
+
+  if (/MediaDevicesUnavailable/i.test(domName) || /MediaDevicesUnavailable/i.test(rawMessage)) {
+    return 'Calling is not supported inside this browser view. Open Thuli directly in Chrome or Safari over HTTPS.';
+  }
+
+  switch (domName) {
+    case 'NotAllowedError':
+    case 'PermissionDeniedError':
+      return 'Your browser or device is blocking camera/microphone access. Check site permissions (lock icon in the address bar) and device privacy settings.';
+    case 'NotFoundError':
+    case 'DevicesNotFoundError':
+      return 'No camera or microphone was found on this device.';
+    case 'NotReadableError':
+    case 'TrackStartError':
+      return 'Your camera or microphone is currently being used by another app or tab. Close it and try again.';
+    case 'OverconstrainedError':
+      return 'Could not open the selected camera. Please try a voice call or switch cameras.';
+    case 'SecurityError':
+      return 'Calls require a secure HTTPS connection.';
+    default:
+      return rawMessage
+        ? `Could not start call: ${rawMessage}`
+        : 'Could not start the call. Please try again.';
+  }
+}
+
 export function VideoCallOverlay({
   spaceId,
   user,
@@ -89,25 +129,61 @@ export function VideoCallOverlay({
   const attachLocalStream = (stream: MediaStream) => {
     if (localVideoRef.current) {
       localVideoRef.current.srcObject = stream;
+      void localVideoRef.current.play().catch(() => {
+        // Autoplay may wait for gesture
+      });
     }
   };
 
   const attachRemoteStream = (stream: MediaStream) => {
     if (remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = stream;
+      void remoteVideoRef.current.play().catch(() => {
+        // Autoplay may wait for gesture
+      });
     }
     if (remoteAudioRef.current) {
       remoteAudioRef.current.srcObject = stream;
+      void remoteAudioRef.current.play().catch(() => {
+        // Autoplay may wait for gesture
+      });
     }
   };
+
+  const acquireMedia = useCallback(
+    async (type: 'video' | 'audio') => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        const err = new Error('MediaDevicesUnavailable');
+        err.name = 'MediaDevicesUnavailable';
+        throw err;
+      }
+      if (type === 'audio') {
+        return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: { facingMode },
+        });
+      } catch (err) {
+        const name =
+          typeof err === 'object' && err !== null && 'name' in err
+            ? String((err as { name?: unknown }).name ?? '')
+            : '';
+        // Desktop webcams or older devices can reject facingMode constraints
+        if (name === 'OverconstrainedError' || name === 'NotFoundError') {
+          return navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        }
+        throw err;
+      }
+    },
+    [facingMode],
+  );
 
   const setupPeer = useCallback(
     async (type: 'video' | 'audio', role: 'caller' | 'callee') => {
       roleRef.current = role;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: type === 'video' ? { facingMode } : false,
-      });
+      const stream = await acquireMedia(type);
       localStreamRef.current = stream;
       attachLocalStream(stream);
 
@@ -158,7 +234,7 @@ export function VideoCallOverlay({
 
       return pc;
     },
-    [facingMode, spaceId, user.uid],
+    [acquireMedia, spaceId, user.uid],
   );
 
   const flushPendingCandidates = async (pc: RTCPeerConnection) => {
@@ -184,18 +260,18 @@ export function VideoCallOverlay({
     setPhase('ringing');
 
     const run = async () => {
+      let offerCreated = false;
       try {
         const pc = await setupPeer(outgoingType, 'caller');
         await startCallOffer(spaceId, user, myName, outgoingType, pc);
+        offerCreated = true;
         sawCurrentActiveRef.current = true;
       } catch (err) {
-        const msg =
-          err instanceof Error && /permission|denied|notallowed/i.test(err.message)
-            ? 'Camera or microphone permission was denied. Allow access in your browser and try again.'
-            : 'Could not start call. Check camera/microphone permissions and try again.';
-        setError(msg);
+        setError(describeCallError(err));
         cleanupMedia();
-        await updateCallStatus(spaceId, 'ended');
+        if (offerCreated) {
+          await updateCallStatus(spaceId, 'ended');
+        }
       }
     };
     void run();
@@ -284,17 +360,13 @@ export function VideoCallOverlay({
     try {
       const pc = await setupPeer(activeCall.callType, 'callee');
       await writeCallAnswer(spaceId, activeCall.offer, pc);
+      sawCurrentActiveRef.current = true;
       await flushPendingCandidates(pc);
       setPhase('connected');
     } catch (err) {
-      const msg =
-        err instanceof Error && /permission|denied|notallowed/i.test(err.message)
-          ? 'Please allow microphone and camera access to answer.'
-          : 'Could not connect the call. Please try again.';
-      setError(msg);
+      setError(describeCallError(err));
       cleanupMedia();
       await updateCallStatus(spaceId, 'ended');
-      onClose();
     }
   };
 

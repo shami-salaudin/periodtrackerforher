@@ -248,8 +248,18 @@ export function ChatView({
           rec.stop();
         }
       }, 500);
-    } catch {
-      setError('Microphone permission denied. Allow microphone access to send voice notes.');
+    } catch (err) {
+      const name =
+        typeof err === 'object' && err !== null && 'name' in err
+          ? String((err as { name?: unknown }).name ?? '')
+          : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setError('Microphone access is blocked by your browser or device. Check site permissions and try again.');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        setError('Your microphone is currently used by another app or tab.');
+      } else {
+        setError('Could not start voice recording on this browser.');
+      }
     }
   };
 
