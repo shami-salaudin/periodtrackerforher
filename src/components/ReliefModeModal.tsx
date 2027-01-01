@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Flame, Pause, Play, RotateCcw, Wind, X } from 'lucide-react';
+import { Flame, Heart, Pause, Play, RotateCcw, Volume2, Wind, X } from 'lucide-react';
+import { playCareAlertChime } from '../lib/soundEffects';
 
 interface ReliefModeModalProps {
   onClose: () => void;
+  partnerName?: string;
+  partnerVoiceDataUrl?: string | null;
 }
 
 const HEAT_PRESETS = [10, 15, 20, 30];
 
-export function ReliefModeModal({ onClose }: ReliefModeModalProps) {
+export function ReliefModeModal({ onClose, partnerName, partnerVoiceDataUrl }: ReliefModeModalProps) {
   const [breathing, setBreathing] = useState(true);
   const [breathTick, setBreathTick] = useState(0); // 14s cycle: 0..3 inhale, 4..7 hold, 8..13 exhale
 
@@ -29,6 +32,7 @@ export function ReliefModeModal({ onClose }: ReliefModeModalProps) {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           setTimerRunning(false);
+          playCareAlertChime();
           return 0;
         }
         return prev - 1;
@@ -56,8 +60,8 @@ export function ReliefModeModal({ onClose }: ReliefModeModalProps) {
   const secs = secondsLeft % 60;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#2B2420]/55 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-[#FAF6F1] border border-[#E8DFD5] rounded-3xl p-6 sm:p-7 space-y-6 animate-fade-in">
+    <div className="fixed inset-0 z-50 bg-[#2B2420]/55 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div className="w-full max-w-md bg-[#FAF6F1] border border-[#E8DFD5] rounded-3xl p-6 sm:p-7 space-y-5 animate-fade-in my-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs text-[#964555] font-medium">Gentle comfort session</p>
@@ -73,17 +77,40 @@ export function ReliefModeModal({ onClose }: ReliefModeModalProps) {
           </button>
         </div>
 
+        {/* Partner's Calm Voice Guide */}
+        <div className="bg-[#F9EBEF]/70 border border-[#E9CFD6] rounded-2xl p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#964555]">
+              <Volume2 className="w-4 h-4" />
+              <span>{partnerName ? `${partnerName}'s calm voice note` : "Partner's calm voice note"}</span>
+            </div>
+            <Heart className="w-3.5 h-3.5 fill-[#B85D6E] text-[#B85D6E]" />
+          </div>
+          {partnerVoiceDataUrl ? (
+            <audio
+              controls
+              src={partnerVoiceDataUrl}
+              className="w-full h-9"
+              preload="metadata"
+            />
+          ) : (
+            <p className="text-xs text-[#6B5F56] leading-relaxed">
+              No voice guide recorded yet — {partnerName || 'your partner'} can record a 20-second soothing voice note inside their Care Studio so you can listen anytime cramps hit.
+            </p>
+          )}
+        </div>
+
         {/* Guided 4-4-6 Breathing Circle */}
-        <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 flex flex-col items-center gap-4">
+        <div className="bg-white border border-[#E8DFD5] rounded-2xl p-5 flex flex-col items-center gap-3.5">
           <div className="flex items-center gap-1.5 text-xs text-[#6B5F56]">
             <Wind className="w-3.5 h-3.5 text-[#4E6E5B]" />
             <span>4-4-6 soothing breath</span>
           </div>
-          <div className="h-44 flex items-center justify-center">
+          <div className="h-40 flex items-center justify-center">
             <div
-              className={`w-36 h-36 rounded-full border-2 flex flex-col items-center justify-center transition-all duration-1000 ease-in-out ${circleScale}`}
+              className={`w-32 h-32 rounded-full border-2 flex flex-col items-center justify-center transition-all duration-1000 ease-in-out ${circleScale}`}
             >
-              <span className="font-display text-base text-[#2B2420]">{phase}</span>
+              <span className="font-display text-sm text-[#2B2420]">{phase}</span>
               <span className="font-mono-nums text-xs text-[#6B5F56] mt-0.5">{phaseSub}</span>
             </div>
           </div>

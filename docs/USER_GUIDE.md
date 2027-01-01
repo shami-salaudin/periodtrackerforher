@@ -32,19 +32,19 @@ Everything you and your partner need for calm, private cycle tracking, daily car
 - **Voice & Video Calls:** Tap **Voice** or **Video** in Chat. Incoming calls play a looping melodic ringtone + vibration (Android) with **Silence ring**, **Answer / Decline**, plus mute, camera toggle, and flip camera controls. Callers hear a soft ringback tone.
 - **Global Reliability:** Free direct STUN calling works on most Wi-Fi and mobile networks; optional TURN relay credentials can be added in Vercel for strict carrier firewalls (status shown in Profile).
 
-## 05. Care Signals, Comfort Card & Partner Care Dashboard
-- **Dedicated Partner Care View:** When the supporting partner logs in, **Today** opens a Partner Care Dashboard with quick connect buttons (**Message**, **Video call**, **Voice**, **Love pulse**), her live cycle snapshot & next-period countdown, and a phase-by-phase action playbook.
-- **Priority Care Alerts:** Incoming care signals appear at the top with **Call now**, **Open chat**, and **I’m on it ♡** buttons, plus advance heads-up alerts when her next period is ~5 days away or pain is elevated.
-- **Send Instant Care & Sweet Notes:** Send one-tap partner signals (**Warm drink**, **Snacks ready**, **Sending hug**, **Call anytime**, **Rest easy**) or a quick sweet note straight from Today, check off the phase-tailored prep checklist, view her saved comfort favorites & next countdown, or switch to her full tracker view anytime.
-- **Tracker Connect Bar, Care Signals & Comfort Card:** On her Today screen, she can message, start a video/voice call, send a quick sweet reply or Love pulse right below her phase Love Note, see the next shared countdown, tap **Bad cramps / Need snacks / Need a hug / Call tonight / Quiet rest**, and respond to incoming partner notes with **Thank you ♡** or **Call now**.
+## 05. Care Signals, Heartbeat, Love Menu & Partner Care Dashboard
+- **Dedicated Partner Care View:** Opens with quick connect buttons (**Message**, **Video call**, **Voice**, **Love pulse**, **Hold-to-Send Heartbeat**), her live cycle snapshot & 7-day comfort forecast, priority urgent alerts, redeemed **Order From Me** care promises to fulfill, and an automatic **Period Care-Kit Prep** checklist 5 days before her period.
+- **Partner Love Studio & Date Spinner:** Record a calm voice note for her **Relief Mode**, drop notes into her daily **Why I Love You Today** Love Jar or seal **Open-When Period Day 1** letters, and spin phase-matched date ideas to suggest in Chat.
+- **Tracker Connect Bar, Love Menu & Daily Love Jar:** On her Today screen, she can hold 1.2s to send a live heartbeat vibration, redeem **Order From Me** coupons (15m back rub, sweet treat, just listen, walk, cozy movie), pull from the daily Love Jar and pin favorites to Vault, open unlocked **Open-When** letters, and view **On This Day** flashbacks.
 
-## 06. Cycle-Synced Wellness & Guided Relief Mode
-- **Daily Wellness Card (Today):** Tailored South Indian and home-friendly food (rasam, ragi malt, tender coconut, dates, chamomile/tulsi tea, etc.), movement, sleep, and skin tips adapted to Menstrual, Follicular, Ovulatory, and Luteal phases.
-- **Guided Relief Mode:** Tap **Relief mode** on Today to launch a calming **4-4-6 breathing animation** alongside a 10, 15, 20, or 30-minute heat-pad timer.
+## 06. Cycle-Synced Wellness, Matched Remedies & Guided Relief Mode
+- **Daily Wellness & Symptom Match:** Tailored South Indian and home-friendly nourishment, movement, sleep, and skin tips plus instant home-remedy cards matched whenever cramps, bloating, fatigue, headache, or cravings are logged.
+- **Guided Relief Mode with Partner Calm Voice:** Tap **Relief mode** on Today to play your partner’s calm voice guide alongside the **4-4-6 breathing circle** and 10, 15, 20, or 30-minute heat-pad timer (with finish chime).
 
-## 07. Private Memory Vault & Shared Countdowns
-- Open the **Vault** tab to track anniversaries, birthdays, trips, and special date countdowns (days to go or days since).
-- Save photos, love notes, and milestones with dates. Pin favorites to keep them at the top or delete entries anytime.
+## 07. Private Memory Vault: Timeline, Open-When & Bucket List
+- **Timeline & Countdowns:** Track special countdowns, view **On This Day** memories, and pin photos, notes, and milestones.
+- **Open-When Time Capsules & Love Jar:** Write text or voice letters locked until **Period Day 1**, **Pain 5+ cramps**, **PMS window**, **Anytime**, or a future calendar date, plus add custom Love Jar cards.
+- **Shared Bucket List ("Things Together"):** Save dream dates and trips, check them off, or mark done with a photo.
 
 ## 08. Reading the Calendar Markers
 - **Solid rose:** Logged period days (darker shade = heavier flow).
@@ -54,19 +54,15 @@ Everything you and your partner need for calm, private cycle tracking, daily car
 - **`P`:** Days where logged pain reached 5/10 or higher.
 - Click any day to inspect or edit it, or download the next 3 predicted periods to Apple/Google Calendar (`.ics`).
 
-## 09. Analytics & Correlations
+## 09. Analytics, BBT 3-over-6 Coverline & Smart Discoveries
 All insights are computed directly from your own entries — never sent to outside AI services:
-- **Cycle Length Chart** vs. the shaded 21–35 day clinical reference band.
-- **BBT Curve** (sustained ~0.2–0.5°C / ~0.4–0.9°F upward shift typically confirms ovulation).
-- **Symptom-to-Phase Matrix** across all 4 phases.
-- **Lifestyle Correlations** (low vs. high days with sample size `n=`). Correlation shows patterns, not medical proof.
-- **What Actually Helped & Triggers** ranked by 1–5 effectiveness ratings.
+- **Personal Smart Discoveries & 7-Day Outlook:** Highlights what habits (sleep, hydration, top remedies) correlate with better comfort plus medication adherence streaks.
+- **BBT 3-over-6 Coverline:** Automatically draws the coverline, confirmed ovulation shift day, and luteal length when 9+ BBT readings fall within a cycle.
+- **Symptom-to-Phase Matrix & Lifestyle Correlations** comparing low vs. high habit days with sample size `n=`.
 
-## 10. Doctor-Ready OB/GYN Report
-- Open **Report** and choose **3, 6, or 12 months**.
-- Review automatic clinical flags (cycles `<21d` or `>35d`, bleeds `>7d`, irregularity `±7+d`, or peak pain `≥7/10`) and the **Pattern Highlight** summary.
-- Add notes under **Questions for my doctor** and tap **Save notes**.
-- Tap **Print / Save PDF** for a clean printable layout without sidebars or buttons.
+## 10. Doctor-Ready OB/GYN Report & Care Focus Modes
+- Pick **Care Focus Modes** in **Profile** (`General Wellness`, `PCOS Support`, `Endo / Pain Relief`, `BBT & Fertility Awareness`, `Trying to Conceive`).
+- Open **Report**, pick **3, 6, or 12 months**, review clinical flags, BBT thermal shift summary, and **Pattern Highlights**, write **Questions for my doctor**, and tap **Print / Save PDF**.
 
 ## 11. Offline Mode, Exports & Backups
 - **Offline Mode:** When disconnected, Thuli shows a subtle banner and keeps displaying cached pages until you reconnect.

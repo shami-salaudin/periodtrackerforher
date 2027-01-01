@@ -807,3 +807,191 @@ export function buildClinicalReport(
     flags,
   };
 }
+
+export interface BbtAnalysis {
+  coverlineC: number | null;
+  coverlineDisplay: number | null;
+  confirmedOvulationDate: string | null;
+  confirmedShiftCycleDay: number | null;
+  lutealLengthDays: number | null;
+  shortLutealWarning: boolean;
+}
+
+/**
+ * 3-over-6 thermal shift coverline analysis:
+ * Finds 6 consecutive lower follicular readings followed by 3 consecutive readings
+ * at least +0.20°C above the max of those 6 readings.
+ */
+export function computeBbtAnalysis(
+  bbtData: BbtPoint[],
+  computedCycles: ComputedCycle[],
+  unit: TempUnit,
+): BbtAnalysis {
+  const empty: BbtAnalysis = {
+    coverlineC: null,
+    coverlineDisplay: null,
+    confirmedOvulationDate: null,
+    confirmedShiftCycleDay: null,
+    lutealLengthDays: null,
+    shortLutealWarning: false,
+  };
+
+  if (bbtData.length < 9) return empty;
+
+  for (let i = 0; i <= bbtData.length - 9; i++) {
+    const base6 = bbtData.slice(i, i + 6);
+    const shift3 = bbtData.slice(i + 6, i + 9);
+    const dFirst = safeParseDate(base6[0].dateKey);
+    const dShift = safeParseDate(shift3[0].dateKey);
+    if (!dFirst || !dShift) continue;
+    // Require readings to fall within a realistic single cycle span (<= 22 days)
+    if (differenceInCalendarDays(dShift, dFirst) > 24) continue;
+
+    const maxBase = Math.max(...base6.map((p) => p.bbtC));
+    const coverlineC = Number((maxBase + 0.05).toFixed(2));
+    const isShift = shift3.every((p) => p.bbtC >= Number((maxBase + 0.2).toFixed(2)));
+    if (isShift) {
+      const ovPoint = base6[5];
+      let lutealLengthDays: number | null = null;
+      const ovDate = safeParseDate(ovPoint.dateKey);
+      if (ovDate) {
+        const nextCycle = computedCycles.find((c) => c.startDate > ovPoint.dateKey);
+        if (nextCycle) {
+          const nextStart = safeParseDate(nextCycle.startDate);
+          if (nextStart) {
+            const len = differenceInCalendarDays(nextStart, ovDate);
+            if (len >= 5 && len <= 20) lutealLengthDays = len;
+          }
+        }
+      }
+      return {
+        coverlineC,
+        coverlineDisplay: formatTemp(coverlineC, unit),
+        confirmedOvulationDate: ovPoint.dateKey,
+        confirmedShiftCycleDay: ovPoint.cycleDay,
+        lutealLengthDays,
+        shortLutealWarning: lutealLengthDays !== null && lutealLengthDays < 10,
+      };
+    }
+  }
+
+  return empty;
+}
+
+export interface SmartDiscovery {
+  id: string;
+  headline: string;
+  detail: string;
+  tone: 'sage' | 'rose' | 'plum';
+}
+
+export function buildSmartDiscoveries(
+  cycles: CycleRecord[],
+  logs: DailyLog[],
+  snapshot: CycleSnapshot,
+  waterGoalMl = 2200,
+): SmartDiscovery[] {
+  const discoveries: SmartDiscovery[] = [];
+  const insights = buildLifestyleInsights(logs, waterGoalMl);
+
+  const sleepInsight = insights.find((i) => i.id === 'sleep-pain' && i.direction === 'positive');
+  if (sleepInsight) {
+    const diff = Number((sleepInsight.lowAvg - sleepInsight.highAvg).toFixed(1));
+    discoveries.push({
+      id: 'disc-sleep',
+      headline: `Sleep protects against cramps (−${diff} pain)`,
+      detail: `On days after 7h+ sleep, pain averaged ${sleepInsight.highAvg}/10 vs ${sleepInsight.lowAvg}/10 on shorter nights.`,
+      tone: 'sage',
+    });
+  }
+
+  const waterInsight = insights.find((i) => i.id === 'water-bloat' && i.direction === 'positive');
+  if (waterInsight) {
+    discoveries.push({
+      id: 'disc-water',
+      headline: `Hydration cuts bloating by ${waterInsight.lowAvg - waterInsight.highAvg}%`,
+      detail: `Days meeting your water target had noticeably fewer bloating logs.`,
+      tone: 'sage',
+    });
+  }
+
+  const remedies = buildRemedyStats(cycles);
+  if (remedies.length > 0 && remedies[0].avgEffectiveness >= 3.5) {
+    discoveries.push({
+      id: 'disc-remedy',
+      headline: `Most effective remedy: ${remedies[0].name}`,
+      detail: `Rated ${remedies[0].avgEffectiveness}/5 across ${remedies[0].count} recorded cycle${remedies[0].count > 1 ? 's' : ''}.`,
+      tone: 'plum',
+    });
+  }
+
+  if (snapshot.daysUntilNextPeriod !== null && snapshot.daysUntilNextPeriod >= 1 && snapshot.daysUntilNextPeriod <= 5) {
+    discoveries.push({
+      id: 'disc-pms',
+      headline: `Pre-period window (${snapshot.daysUntilNextPeriod}d away)`,
+      detail: 'Prioritize warm iron-rich meals, steady hydration, and gentle evenings this week.',
+      tone: 'rose',
+    });
+  }
+
+  return discoveries.slice(0, 3);
+}
+
+export interface ForecastDay {
+  dateKey: string;
+  dayShort: string;
+  dateShort: string;
+  cycleDay: number;
+  phase: CyclePhase;
+  outlook: string;
+  energyScore: 1 | 2 | 3 | 4 | 5;
+}
+
+export function buildSevenDayForecast(
+  snapshot: CycleSnapshot,
+  computedCycles: ComputedCycle[],
+  fallbackLastStart?: string,
+): ForecastDay[] {
+  const start = safeParseDate(snapshot.todayKey) ?? new Date();
+  const days: ForecastDay[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(start, i);
+    const key = format(d, 'yyyy-MM-dd');
+    const info = getPhaseAndDayForDate(
+      key,
+      computedCycles,
+      snapshot.avgCycleLength,
+      snapshot.avgPeriodLength,
+      fallbackLastStart,
+    );
+    const phase = info?.phase ?? snapshot.phase;
+    const cycleDay = info?.cycleDay ?? snapshot.cycleDay + i;
+
+    let outlook = 'Steady rhythm';
+    let energyScore: 1 | 2 | 3 | 4 | 5 = 3;
+    if (phase === 'menstrual') {
+      outlook = cycleDay <= 2 ? 'Gentle rest' : 'Warm recovery';
+      energyScore = cycleDay <= 2 ? 2 : 3;
+    } else if (phase === 'follicular') {
+      outlook = 'Rising clarity';
+      energyScore = 4;
+    } else if (phase === 'ovulatory') {
+      outlook = 'Peak glow';
+      energyScore = 5;
+    } else {
+      outlook = cycleDay >= snapshot.avgCycleLength - 3 ? 'Extra care & calm' : 'Winding down';
+      energyScore = cycleDay >= snapshot.avgCycleLength - 3 ? 2 : 3;
+    }
+
+    days.push({
+      dateKey: key,
+      dayShort: i === 0 ? 'Today' : format(d, 'EEE'),
+      dateShort: format(d, 'MMM d'),
+      cycleDay,
+      phase,
+      outlook,
+      energyScore,
+    });
+  }
+  return days;
+}

@@ -1,5 +1,6 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
 import { addDays, format, parseISO, subDays } from 'date-fns';
+import { User } from 'firebase/auth';
 import {
   ArrowRight,
   BookOpen,
@@ -8,25 +9,54 @@ import {
   Check,
   Droplets,
   Flame,
+  Gift,
   Heart,
+  MailOpen,
   MessageCircleHeart,
   Minus,
   Moon,
   Phone,
   Plus,
+  RefreshCw,
   Send,
   Sparkles,
   Thermometer,
   Video,
 } from 'lucide-react';
-import { CycleSnapshot, formatTemp, formatWater } from '../lib/analytics';
+import {
+  buildSevenDayForecast,
+  buildSmartDiscoveries,
+  computeCycles,
+  CycleSnapshot,
+  formatTemp,
+  formatWater,
+} from '../lib/analytics';
 import { APP_OWNER_NAME, APP_PARTNER_NAME } from '../lib/appConfig';
 import { getContextualTips, PHASE_CARE_GUIDES } from '../lib/careContent';
+import {
+  DATE_NIGHT_IDEAS,
+  describeCapsuleTrigger,
+  getMatchedRemediesForLog,
+  getMedicationStreak,
+  getOnThisDayMemories,
+  isCapsuleUnlocked,
+  LOVE_MENU_ORDERS,
+  ParsedCapsule,
+  parseMemoryCategory,
+  STARTER_LOVE_JAR_NOTES,
+} from '../lib/coupleFeatures';
 import { downloadForecastIcs } from '../lib/exports';
 import { AppLang, STRINGS } from '../lib/i18n';
-import { CARE_SIGNAL_OPTIONS, CareSignal, CountdownItem } from '../lib/memoryService';
+import {
+  addMemory,
+  CARE_SIGNAL_OPTIONS,
+  CareSignal,
+  CountdownItem,
+  MemoryItem,
+} from '../lib/memoryService';
 import { PHASE_WELLNESS_PLANS } from '../lib/wellnessGuide';
 import {
+  CycleRecord,
   DailyFlow,
   DailyLog,
   MedicationItem,
@@ -36,6 +66,7 @@ import {
 } from '../types/health';
 import { ComfortCard } from './ComfortCard';
 import { CycleRing } from './CycleRing';
+import { HoldHeartbeatButton } from './HoldHeartbeatButton';
 import { PartnerCareView } from './PartnerCareView';
 
 const QUICK_FLOW_OPTIONS: { value: DailyFlow; label: string }[] = [
@@ -58,12 +89,16 @@ const QUICK_MOOD_OPTIONS = [
 ];
 
 interface TodayViewProps {
+  spaceId: string;
+  user: User;
   profile: UserProfile;
+  cycles: CycleRecord[];
   snapshot: CycleSnapshot;
   lang: AppLang;
   isOwner: boolean;
   uid: string;
   careSignals: CareSignal[];
+  memories: MemoryItem[];
   countdowns: CountdownItem[];
   dailyLogs: Record<string, DailyLog>;
   medications: MedicationItem[];
@@ -76,6 +111,7 @@ interface TodayViewProps {
   onSendCareSignal: (key: string, label: string) => Promise<void>;
   onAckCareSignal: (signalId: string) => Promise<void>;
   onSendPulse: () => Promise<void>;
+  onSendHeartbeat: () => Promise<void>;
   onSendQuickNote: (text: string) => Promise<void>;
   onStartCall: (type: 'video' | 'audio') => void;
   onQuickUpdateDay: (
@@ -92,12 +128,16 @@ interface TodayViewProps {
 }
 
 export function TodayView({
+  spaceId,
+  user,
   profile,
+  cycles,
   snapshot,
   lang,
   isOwner,
   uid,
   careSignals,
+  memories,
   countdowns,
   dailyLogs,
   medications,
@@ -110,6 +150,7 @@ export function TodayView({
   onSendCareSignal,
   onAckCareSignal,
   onSendPulse,
+  onSendHeartbeat,
   onSendQuickNote,
   onStartCall,
   onQuickUpdateDay,
@@ -125,6 +166,9 @@ export function TodayView({
   const [sendingNote, setSendingNote] = useState(false);
   const [confirmPeriodStart, setConfirmPeriodStart] = useState(false);
   const [savingQuickAction, setSavingQuickAction] = useState(false);
+  const [jarOffset, setJarOffset] = useState(0);
+  const [jarSavedNotice, setJarSavedNotice] = useState(false);
+  const [dateIdx, setDateIdx] = useState(0);
 
   const selectedLog = dailyLogs[selectedDateKey];
   const todayKey = snapshot.todayKey;
@@ -175,22 +219,81 @@ export function TodayView({
     return false;
   });
 
+  const computedCycles = useMemo(
+    () => computeCycles(cycles, profile.typicalPeriodLength || 5),
+    [cycles, profile.typicalPeriodLength],
+  );
+
+  const { unlockedCapsules, loveJarDeck, onThisDay } = useMemo(() => {
+    const caps: ParsedCapsule[] = [];
+    const customJar: { headline: string; body: string; author?: string }[] = [];
+    for (const m of memories) {
+      const cat = parseMemoryCategory(m);
+      if (cat.type === 'capsule') {
+        if (isCapsuleUnlocked(cat.capsule.trigger, snapshot, todayLog, careSignals)) {
+          caps.push(cat.capsule);
+        }
+      } else if (cat.type === 'lovejar') {
+        customJar.push({
+          headline: cat.note.headline,
+          body: cat.note.body,
+          author: cat.note.memory.authorName,
+        });
+      }
+    }
+    const combinedDeck: { headline: string; body: string; author?: string }[] = [
+      ...customJar,
+      ...STARTER_LOVE_JAR_NOTES,
+    ];
+    return {
+      unlockedCapsules: caps,
+      loveJarDeck: combinedDeck,
+      onThisDay: getOnThisDayMemories(memories, todayKey),
+    };
+  }, [memories, snapshot, todayLog, careSignals, todayKey]);
+
+  const dayNumberSeed = Number(todayKey.replace(/-/g, '')) || 1;
+  const activeJarNote = loveJarDeck[(dayNumberSeed + jarOffset) % loveJarDeck.length];
+
+  const matchedRemedies = useMemo(() => getMatchedRemediesForLog(selectedLog), [selectedLog]);
+  const smartDiscoveries = useMemo(
+    () =>
+      buildSmartDiscoveries(
+        cycles,
+        Object.values(dailyLogs),
+        snapshot,
+        profile.dailyWaterGoalMl || 2200,
+      ),
+    [cycles, dailyLogs, snapshot, profile.dailyWaterGoalMl],
+  );
+  const sevenDayForecast = useMemo(
+    () => buildSevenDayForecast(snapshot, computedCycles, profile.lastPeriodStartDate),
+    [snapshot, computedCycles, profile.lastPeriodStartDate],
+  );
+  const phaseDateIdeas = DATE_NIGHT_IDEAS[snapshot.phase];
+  const activeDateIdea = phaseDateIdeas[dateIdx % phaseDateIdeas.length];
+
   const hasCycleAnchor = Boolean(snapshot.currentCycleStart);
 
   if (isOwner && !showTrackerAsPartner) {
     return (
       <PartnerCareView
+        spaceId={spaceId}
+        user={user}
         myName={partnerName}
         partnerName={herName}
         profile={profile}
+        cycles={cycles}
         snapshot={snapshot}
         todayLog={todayLog}
         careSignals={careSignals}
+        memories={memories}
         countdowns={countdowns}
         uid={uid}
         onAckCareSignal={onAckCareSignal}
         onSendSupportSignal={onSendCareSignal}
         onSendPulse={onSendPulse}
+        onSendHeartbeat={onSendHeartbeat}
         onSendQuickNote={onSendQuickNote}
         onStartCall={onStartCall}
         onOpenMonthlyCheckup={onOpenMonthlyCheckup}
@@ -465,6 +568,7 @@ export function TodayView({
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{t.thinkingOfYou}</span>
               </button>
+              <HoldHeartbeatButton partnerName={partnerName} onSend={onSendHeartbeat} compact />
             </div>
 
             <form onSubmit={(e) => void handleSubmitQuickNote(e)} className="flex gap-2 flex-1 lg:max-w-sm">
@@ -608,7 +712,9 @@ export function TodayView({
                 <Heart className="w-4 h-4 fill-[#B85D6E] text-[#B85D6E] mt-0.5 shrink-0" />
                 <div>
                   <p className="text-xs font-semibold text-[#964555]">
-                    {sig.senderName} sent a care note
+                    {sig.signalKey === 'heartbeat'
+                      ? `${sig.senderName} sent you a live heartbeat ♡`
+                      : `${sig.senderName} sent a care note`}
                   </p>
                   <p className="text-sm sm:text-base text-[#2B2420] font-medium">{sig.label}</p>
                 </div>
@@ -642,8 +748,66 @@ export function TodayView({
         </section>
       )}
 
-      {/* One-Tap Care Signals to Partner */}
-      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-5 sm:p-6 space-y-3">
+      {/* Unlocked Open-When Time Capsules */}
+      {unlockedCapsules.length > 0 && (
+        <section className="bg-[#F9EBEF]/75 border border-[#E9CFD6] rounded-2xl p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#964555]">
+              <MailOpen className="w-4 h-4" />
+              <span>Open-When letters unlocked for you today ♡</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('memories')}
+              className="text-xs font-medium text-[#964555] hover:underline"
+            >
+              All capsules →
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {unlockedCapsules.slice(0, 2).map((cap) => (
+              <div key={cap.memory.id} className="bg-white border border-[#E9CFD6] rounded-xl p-4 space-y-2">
+                <p className="text-[11px] text-[#964555]">
+                  {describeCapsuleTrigger(cap.trigger)} · From {cap.memory.authorName}
+                </p>
+                <p className="font-display text-lg text-[#2B2420]">{cap.title}</p>
+                {cap.memory.body && (
+                  <p className="text-xs text-[#6B5F56] leading-relaxed whitespace-pre-wrap">
+                    {cap.memory.body}
+                  </p>
+                )}
+                {cap.memory.mediaData && cap.memory.mediaData.startsWith('data:audio') && (
+                  <audio controls src={cap.memory.mediaData} className="w-full h-8" preload="metadata" />
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* On This Day Flashback */}
+      {onThisDay.length > 0 && (
+        <section className="px-5 py-4 rounded-2xl bg-[#F2ECF1]/75 border border-[#D9CBD8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold text-[#6E506B] flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              On this day in our story ({onThisDay[0].memoryDate})
+            </p>
+            <p className="text-sm font-medium text-[#2B2420]">{onThisDay[0].title}</p>
+            {onThisDay[0].body && <p className="text-xs text-[#6B5F56]">{onThisDay[0].body}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('memories')}
+            className="text-xs font-medium text-[#6E506B] hover:underline whitespace-nowrap shrink-0"
+          >
+            Open Vault →
+          </button>
+        </section>
+      )}
+
+      {/* One-Tap Care Signals & Order-From-Me Love Menu */}
+      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-lg text-[#2B2420]">{t.careSignalsTitle}</h2>
@@ -671,6 +835,26 @@ export function TodayView({
               {opt.short}
             </button>
           ))}
+        </div>
+
+        {/* Order From Me Love Menu Coupons */}
+        <div className="pt-3 border-t border-[#EFE7DD] space-y-2">
+          <p className="text-xs font-medium text-[#6E506B] flex items-center gap-1.5">
+            <Gift className="w-3.5 h-3.5" />
+            “Order from {partnerName}” love menu coupons
+          </p>
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            {LOVE_MENU_ORDERS.map((ord) => (
+              <button
+                key={ord.key}
+                type="button"
+                onClick={() => void onSendCareSignal(ord.key, ord.label)}
+                className="px-3.5 py-2 rounded-xl border border-[#D9CBD8] bg-[#F2ECF1]/60 text-xs font-medium text-[#553C53] hover:bg-[#F2ECF1] transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
+              >
+                {ord.short}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -886,6 +1070,111 @@ export function TodayView({
             </div>
           </div>
         </div>
+
+        {/* Symptom-to-Home-Remedy Smart Match */}
+        {matchedRemedies.length > 0 && (
+          <div className="pt-4 border-t border-[#EFE7DD] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#4E6E5B]">Gentle remedies matched to today</p>
+              <button
+                type="button"
+                onClick={onOpenReliefMode}
+                className="text-xs font-medium text-[#6E506B] hover:underline"
+              >
+                Open Relief Mode →
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {matchedRemedies.map((rem) => (
+                <div key={rem.symptom} className="p-3.5 rounded-xl bg-[#EAF1EC]/60 border border-[#C9D9CF] space-y-1">
+                  <p className="text-[11px] font-semibold text-[#2F4A3A]">{rem.symptom}</p>
+                  <p className="text-xs font-medium text-[#2B2420]">{rem.remedy}</p>
+                  <p className="text-[11px] text-[#6B5F56] leading-relaxed">{rem.quickTip}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Why I Love You Today Love Jar + Phase-Matched Date Night Spinner */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="lg:col-span-7 bg-[#F9EBEF]/70 border border-[#E9CFD6] rounded-2xl p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#964555] inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                “Why I Love You Today” Jar
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setJarOffset((o) => o + 1);
+                  setJarSavedNotice(false);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#E9CFD6] text-xs font-medium text-[#964555] hover:bg-[#FAF6F1]"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Pull another note
+              </button>
+            </div>
+            <h3 className="font-display text-2xl text-[#2B2420]">{activeJarNote.headline}</h3>
+            <p className="text-sm text-[#6B2F3B] leading-relaxed">{activeJarNote.body}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E9CFD6]/80">
+            <span className="text-[11px] text-[#964555]">
+              — {activeJarNote.author || partnerName}
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                await addMemory(spaceId, user, herName, {
+                  kind: 'note',
+                  title: activeJarNote.headline,
+                  body: activeJarNote.body,
+                  memoryDate: todayKey,
+                  pinned: true,
+                });
+                setJarSavedNotice(true);
+              }}
+              className="text-xs font-medium text-[#964555] hover:underline"
+            >
+              {jarSavedNotice ? 'Saved to Vault ♡' : 'Pin & save to Vault ♡'}
+            </button>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 bg-white border border-[#E8DFD5] rounded-2xl p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold text-[#4E6E5B] uppercase tracking-wider">
+                {phaseMeta.label} date idea
+              </p>
+              <button
+                type="button"
+                onClick={() => setDateIdx((i) => i + 1)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#DCD2C7] text-xs font-medium text-[#2B2420] hover:bg-[#FAF6F1]"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Spin
+              </button>
+            </div>
+            <h3 className="font-display text-xl text-[#2B2420]">{activeDateIdea.title}</h3>
+            <p className="text-xs text-[#6B5F56] leading-relaxed">{activeDateIdea.detail}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              void onSendQuickNote(
+                `Let’s try this ${phaseMeta.label.toLowerCase()} date idea soon: ${activeDateIdea.title} ♡`,
+              )
+            }
+            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FAF6F1] border border-[#E8DFD5] text-xs font-medium text-[#2B2420] hover:bg-[#F9EBEF] hover:border-[#E9CFD6] hover:text-[#964555] min-h-[40px]"
+          >
+            <Send className="w-3.5 h-3.5" />
+            Suggest to {partnerName} in Chat ♡
+          </button>
+        </div>
       </section>
 
       {/* Partner Comfort Card + Next Shared Countdown */}
@@ -935,6 +1224,71 @@ export function TodayView({
           </button>
         </div>
       </section>
+
+      {/* Personal Smart Discoveries & 7-Day Energy Forecast */}
+      {(smartDiscoveries.length > 0 || hasCycleAnchor) && (
+        <section className="space-y-4">
+          {smartDiscoveries.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {smartDiscoveries.map((d) => {
+                const box =
+                  d.tone === 'sage'
+                    ? 'bg-[#EAF1EC]/70 border-[#C9D9CF] text-[#2F4A3A]'
+                    : d.tone === 'plum'
+                    ? 'bg-[#F2ECF1]/70 border-[#D9CBD8] text-[#553C53]'
+                    : 'bg-[#F9EBEF]/70 border-[#E9CFD6] text-[#964555]';
+                return (
+                  <div key={d.id} className={`rounded-2xl border p-4 space-y-1 ${box}`}>
+                    <p className="text-xs font-semibold">{d.headline}</p>
+                    <p className="text-xs text-[#2B2420]/85 leading-relaxed">{d.detail}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-xl text-[#2B2420]">Next 7 days outlook</h2>
+              <span className="text-[11px] font-mono-nums text-[#6B5F56]">Energy 1–5</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+              {sevenDayForecast.map((d) => {
+                const meta = PHASE_META[d.phase];
+                return (
+                  <div
+                    key={d.dateKey}
+                    className="p-3 rounded-xl bg-[#FAF6F1]/75 border border-[#EFE7DD] flex flex-col justify-between gap-2"
+                  >
+                    <div>
+                      <p className="text-xs font-semibold text-[#2B2420]">
+                        {d.dayShort}{' '}
+                        <span className="font-mono-nums font-normal text-[#6B5F56]">{d.dateShort}</span>
+                      </p>
+                      <p className="text-[11px] font-medium mt-0.5" style={{ color: meta.color }}>
+                        {meta.shortLabel} · D{d.cycleDay}
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-[11px] text-[#2B2420] leading-tight">{d.outlook}</p>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((bar) => (
+                          <span
+                            key={bar}
+                            className={`h-1.5 flex-1 rounded-full ${
+                              bar <= d.energyScore ? 'bg-[#4E6E5B]' : 'bg-[#E8DFD5]'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Cycle-Synced Daily Wellness (South Indian & Global Home-Friendly) */}
       <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
@@ -1135,6 +1489,7 @@ export function TodayView({
             <div className="space-y-2">
               {activeMeds.map((med) => {
                 const taken = (selectedLog?.medicationsTaken || []).includes(med.id);
+                const streak = getMedicationStreak(med.id, dailyLogs, todayKey);
                 return (
                   <button
                     key={med.id}
@@ -1146,7 +1501,12 @@ export function TodayView({
                   >
                     <div>
                       <p className={`text-sm font-medium ${taken ? 'line-through text-[#4E6E5B]' : 'text-[#2B2420]'}`}>
-                        {med.name}
+                        {med.name}{' '}
+                        {streak >= 2 && (
+                          <span className="ml-1.5 font-mono-nums text-[11px] font-medium text-[#4E6E5B]">
+                            · {streak}d streak
+                          </span>
+                        )}
                       </p>
                       <p className="text-[11px] text-[#6B5F56]">
                         {[med.dosage, med.reminderTime].filter(Boolean).join(' · ')}

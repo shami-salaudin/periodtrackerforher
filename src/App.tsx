@@ -61,6 +61,7 @@ import {
 } from './lib/chatService';
 import { auth, testConnection } from './lib/firebase';
 import { APP_OWNER_NAME, APP_PARTNER_NAME } from './lib/appConfig';
+import { HEARTBEAT_SIGNAL_KEY, parseMemoryCategory } from './lib/coupleFeatures';
 import { AppLang, getStoredLang, saveStoredLang, STRINGS } from './lib/i18n';
 import {
   acknowledgeCareSignal,
@@ -79,6 +80,7 @@ import {
 } from './lib/notifications';
 import {
   playCareAlertChime,
+  playHeartbeatPulseTone,
   playMessageChime,
   unlockAudio,
 } from './lib/soundEffects';
@@ -334,9 +336,15 @@ function ThuliApp() {
         newest.ownerId !== user.uid &&
         !newest.acknowledged
       ) {
-        playCareAlertChime();
+        if (newest.signalKey === HEARTBEAT_SIGNAL_KEY) {
+          playHeartbeatPulseTone();
+        } else {
+          playCareAlertChime();
+        }
         sendLocalNotification(
-          `${newest.senderName} needs care`,
+          newest.signalKey === HEARTBEAT_SIGNAL_KEY
+            ? `${newest.senderName} sent a heartbeat ♡`
+            : `${newest.senderName} needs care`,
           newest.label,
           'thuli-care',
           { requireInteraction: true, renotify: true, vibrate: [250, 100, 250], url: '/' },
@@ -754,6 +762,17 @@ function ThuliApp() {
     showToast('Units updated');
   };
 
+  const handleUpdateGoals = async (goals: string[]) => {
+    const updatedProfile: UserProfile = {
+      ...profile,
+      trackingGoals: goals,
+    };
+    await saveSpaceProfile(spaceId, uid, updatedProfile, profileExists);
+    setProfile(updatedProfile);
+    setProfileExists(true);
+    showToast('Care focus updated');
+  };
+
   const handleSaveDoctorQuestions = async (questions: string) => {
     const updatedProfile: UserProfile = { ...profile, doctorQuestions: questions };
     await saveSpaceProfile(spaceId, uid, updatedProfile, profileExists);
@@ -972,6 +991,13 @@ function ThuliApp() {
     showToast(`Sent a love pulse to ${partnerChatLabel}.`, 'success');
   };
 
+  const handleSendHeartbeat = async () => {
+    const label = `${myChatName} held to send you a live heartbeat ♡`;
+    await sendCareSignal(spaceId, user, myChatName, HEARTBEAT_SIGNAL_KEY, label);
+    await sendChatMessage(spaceId, user, myChatName, label, { kind: 'pulse' });
+    showToast(`Heartbeat reached ${partnerChatLabel} ♡`, 'success');
+  };
+
   const handleSendCareSignal = async (key: string, label: string) => {
     await sendCareSignal(spaceId, user, myChatName, key, label);
     await sendChatMessage(spaceId, user, myChatName, label, { kind: 'care' });
@@ -987,6 +1013,9 @@ function ThuliApp() {
     await sendChatMessage(spaceId, user, myChatName, text, { kind: 'text' });
     showToast(`Note sent to ${partnerChatLabel}.`, 'success');
   };
+
+  const reliefVoiceMemory = memories.find((m) => parseMemoryCategory(m).type === 'relief-voice');
+  const partnerReliefVoiceUrl = reliefVoiceMemory?.mediaData || null;
 
   const navItems: { id: NavTab; label: string; icon: typeof Home }[] = [
     { id: 'today', label: t.navToday, icon: Home },
@@ -1175,12 +1204,16 @@ function ThuliApp() {
 
           {activeTab === 'today' && (
             <TodayView
+              spaceId={spaceId}
+              user={user}
               profile={profile}
+              cycles={cycles}
               snapshot={snapshot}
               lang={lang}
               isOwner={isOwner}
               uid={uid}
               careSignals={careSignals}
+              memories={memories}
               countdowns={countdowns}
               dailyLogs={dailyLogs}
               medications={medications}
@@ -1193,6 +1226,7 @@ function ThuliApp() {
               onSendCareSignal={handleSendCareSignal}
               onAckCareSignal={handleAckCareSignal}
               onSendPulse={handleSendPulse}
+              onSendHeartbeat={handleSendHeartbeat}
               onSendQuickNote={handleSendQuickNote}
               onStartCall={(type) => setOutgoingCallType(type)}
               onQuickUpdateDay={handleQuickUpdateDay}
@@ -1226,6 +1260,10 @@ function ThuliApp() {
               myName={myChatName}
               memories={memories}
               countdowns={countdowns}
+              snapshot={snapshot}
+              todayLog={dailyLogs[todayKey]}
+              careSignals={careSignals}
+              isPartnerView={isOwner}
             />
           )}
 
@@ -1291,6 +1329,7 @@ function ThuliApp() {
               reminders={reminders}
               onEditQuestionnaire={() => setShowIntakeModal(true)}
               onUpdateUnits={handleUpdateUnits}
+              onUpdateGoals={handleUpdateGoals}
               onSavePartnerEmail={handleSavePartnerEmail}
               onImportBackup={handleImportBackup}
               onResetAll={handleResetAll}
@@ -1375,7 +1414,11 @@ function ThuliApp() {
       )}
 
       {showReliefMode && (
-        <ReliefModeModal onClose={() => setShowReliefMode(false)} />
+        <ReliefModeModal
+          onClose={() => setShowReliefMode(false)}
+          partnerName={partnerChatLabel}
+          partnerVoiceDataUrl={partnerReliefVoiceUrl}
+        />
       )}
 
       <VideoCallOverlay

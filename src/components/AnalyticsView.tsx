@@ -8,6 +8,7 @@ import {
   Line,
   LineChart,
   ReferenceArea,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -18,8 +19,10 @@ import {
   buildCycleDayCurves,
   buildLifestyleInsights,
   buildRemedyStats,
+  buildSmartDiscoveries,
   buildSymptomPhaseMatrix,
   buildTriggerStats,
+  computeBbtAnalysis,
   computeCycles,
   CycleSnapshot,
 } from '../lib/analytics';
@@ -127,6 +130,22 @@ export function AnalyticsView({
   const remedyStats = useMemo(() => buildRemedyStats(filteredCycles), [filteredCycles]);
   const triggerStats = useMemo(() => buildTriggerStats(filteredCycles), [filteredCycles]);
 
+  const bbtAnalysis = useMemo(
+    () => computeBbtAnalysis(bbtData, allComputed, profile.preferredTempUnit),
+    [bbtData, allComputed, profile.preferredTempUnit],
+  );
+
+  const smartDiscoveries = useMemo(
+    () =>
+      buildSmartDiscoveries(
+        filteredCycles,
+        filteredLogs,
+        snapshot,
+        profile.dailyWaterGoalMl || 2200,
+      ),
+    [filteredCycles, filteredLogs, snapshot, profile.dailyWaterGoalMl],
+  );
+
   const avgPain = filteredLogs.length
     ? (filteredLogs.reduce((s, l) => s + l.painLevel, 0) / filteredLogs.length).toFixed(1)
     : '—';
@@ -226,6 +245,26 @@ export function AnalyticsView({
         </div>
       </section>
 
+      {/* Personal Pattern Discoveries */}
+      {smartDiscoveries.length > 0 && (
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {smartDiscoveries.map((d) => {
+            const box =
+              d.tone === 'sage'
+                ? 'bg-[#EAF1EC]/70 border-[#C9D9CF] text-[#2F4A3A]'
+                : d.tone === 'plum'
+                ? 'bg-[#F2ECF1]/70 border-[#D9CBD8] text-[#553C53]'
+                : 'bg-[#F9EBEF]/70 border-[#E9CFD6] text-[#964555]';
+            return (
+              <div key={d.id} className={`rounded-2xl border p-4 space-y-1 ${box}`}>
+                <p className="text-xs font-semibold">{d.headline}</p>
+                <p className="text-xs text-[#2B2420]/85 leading-relaxed">{d.detail}</p>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
       {/* Row 1: Cycle Length Trend + BBT Curve */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6">
@@ -263,17 +302,31 @@ export function AnalyticsView({
         </div>
 
         <div className="bg-white border border-[#E8DFD5] rounded-2xl p-6">
-          <div className="mb-4">
-            <h2 className="font-display text-xl text-[#2B2420]">
-              BBT temperature curve (°{profile.preferredTempUnit})
-            </h2>
-            <p className="text-xs text-[#6B5F56] mt-0.5">
-              A sustained rise of ~0.2–0.5°C typically confirms post-ovulatory progesterone shift.
-            </p>
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl text-[#2B2420]">
+                BBT temperature curve (°{profile.preferredTempUnit})
+              </h2>
+              <p className="text-xs text-[#6B5F56] mt-0.5">
+                3-over-6 thermal shift coverline confirms post-ovulatory progesterone rise.
+              </p>
+            </div>
+            {bbtAnalysis.coverlineDisplay !== null && (
+              <div className="text-left sm:text-right font-mono-nums text-[11px] text-[#6E506B] bg-[#F2ECF1] px-2.5 py-1.5 rounded-lg">
+                <p>Coverline {bbtAnalysis.coverlineDisplay}°{profile.preferredTempUnit}</p>
+                {bbtAnalysis.confirmedOvulationDate && (
+                  <p className="text-[#2B2420]">
+                    Shift: {format(parseISO(bbtAnalysis.confirmedOvulationDate), 'MMM d')}
+                    {bbtAnalysis.confirmedShiftCycleDay ? ` (D${bbtAnalysis.confirmedShiftCycleDay})` : ''}
+                    {bbtAnalysis.lutealLengthDays !== null ? ` · Luteal ${bbtAnalysis.lutealLengthDays}d` : ''}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
           {bbtData.length < 3 ? (
             <p className="text-xs text-[#6B5F56] py-16 text-center">
-              Log morning BBT on at least 3 days in the Fertility tab to see your temperature curve.
+              Log morning BBT on at least 3 days in the Fertility tab to see your temperature curve and coverline.
             </p>
           ) : (
             <div className="h-64 w-full">
@@ -297,6 +350,19 @@ export function AnalyticsView({
                     }}
                     formatter={(val) => [`${val}°${profile.preferredTempUnit}`, 'BBT']}
                   />
+                  {bbtAnalysis.coverlineDisplay !== null && (
+                    <ReferenceLine
+                      y={bbtAnalysis.coverlineDisplay}
+                      stroke="#B85D6E"
+                      strokeDasharray="5 4"
+                      label={{
+                        value: `Coverline ${bbtAnalysis.coverlineDisplay}°`,
+                        position: 'insideTopRight',
+                        fill: '#964555',
+                        fontSize: 10,
+                      }}
+                    />
+                  )}
                   <Line
                     type="monotone"
                     dataKey="displayTemp"
@@ -320,6 +386,11 @@ export function AnalyticsView({
                 </LineChart>
               </ResponsiveContainer>
             </div>
+          )}
+          {bbtAnalysis.shortLutealWarning && (
+            <p className="text-xs text-[#964555] bg-[#F9EBEF] border border-[#E9CFD6] rounded-lg px-3 py-2 mt-3">
+              Observed luteal phase ({bbtAnalysis.lutealLengthDays} days) was shorter than 10 days — worth mentioning on your doctor report if recurring.
+            </p>
           )}
         </div>
       </section>

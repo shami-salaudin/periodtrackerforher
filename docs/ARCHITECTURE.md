@@ -38,26 +38,29 @@ Thuli is a **zero-backend React + TypeScript SPA** backed directly by **Firebase
 │   └── ARCHITECTURE.md             # This file
 ├── src/
 │   ├── components/                 # Modular views, modals, overlays
-│   │   ├── TodayView.tsx           # Phase overview, Care Signals, Wellness
-│   │   ├── PartnerCareView.tsx     # Dedicated Partner Care Dashboard (when owner signs in)
+│   │   ├── TodayView.tsx           # Phase overview, Love Jar, Coupons, Care Signals, Wellness
+│   │   ├── PartnerCareView.tsx     # Dedicated Partner Care Dashboard & Love Studio
+│   │   ├── HoldHeartbeatButton.tsx # 1.2s tactile press-and-hold heartbeat signal
+│   │   ├── VoiceNoteRecorder.tsx   # Reusable <=345KB voice note recorder
 │   │   ├── CalendarView.tsx        # Color-coded cycle calendar + .ics export
 │   │   ├── MonthlyCheckupModal.tsx # 4-step once-a-month check-up wizard
 │   │   ├── DailyLogSheet.tsx       # Optional per-day granular log
-│   │   ├── AnalyticsView.tsx       # Cycle chart, BBT curve, correlations, remedies
+│   │   ├── AnalyticsView.tsx       # Cycle chart, BBT 3-over-6 coverline, correlations, remedies
 │   │   ├── ReportView.tsx          # Print-to-PDF OB/GYN clinical report
 │   │   ├── ChatView.tsx            # Real-time chat, voice notes, photos, view-once
 │   │   ├── VideoCallOverlay.tsx    # WebRTC voice/video call UI + ringtones
-│   │   ├── MemoriesView.tsx        # Private Memory Vault & shared countdowns
+│   │   ├── MemoriesView.tsx        # Timeline, Open-When capsules, Love Jar & Bucket List
 │   │   ├── ComfortCard.tsx         # Privacy-safe partner comfort note card
-│   │   ├── ReliefModeModal.tsx     # 4-4-6 breathing circle + heat-pad timer
+│   │   ├── ReliefModeModal.tsx     # 4-4-6 breathing circle + partner calm voice + heat-pad timer
 │   │   ├── PinLockScreen.tsx       # Local salted SHA-256 4-digit PIN gate
-│   │   ├── ProfileView.tsx         # Access control, language, PIN, alerts, backups
+│   │   ├── ProfileView.tsx         # Access control, Care Focus Modes, language, PIN, alerts
 │   │   ├── GuideView.tsx           # In-app 12-section guide + searchable glossary
 │   │   └── SignInScreen.tsx        # Google + Email/Password + mobile reset flow
 │   ├── hooks/
 │   │   └── usePWAInstall.ts        # Install prompt detection (Android & iOS)
 │   ├── lib/
-│   │   ├── analytics.ts            # Weighted cycle forecasting & Pearson r stats
+│   │   ├── analytics.ts            # Weighted forecasting, 3-over-6 BBT coverline & Pearson r
+│   │   ├── coupleFeatures.ts       # Open-When triggers, Love Jar, coupons, remedies, streaks
 │   │   ├── chatService.ts          # Messages, typing presence, WebRTC signaling
 │   │   ├── exports.ts              # .ics, .csv, and JSON backup/restore
 │   │   ├── firebase.ts             # Firebase init + structured error helper
@@ -65,7 +68,7 @@ Thuli is a **zero-backend React + TypeScript SPA** backed directly by **Firebase
 │   │   ├── mediaUtils.ts           # Client-side JPEG compression & audio MIME helper
 │   │   ├── memoryService.ts        # Care signals, Memory Vault, countdowns
 │   │   ├── notifications.ts        # Rich notifications, badge API, tag clearing
-│   │   ├── soundEffects.ts         # Offline Web Audio ringtones & chimes
+│   │   ├── soundEffects.ts         # Offline Web Audio ringtones, chimes & heartbeat pulse
 │   │   ├── spaceService.ts         # 2-person Firestore space + safe upsert helpers
 │   │   └── wellnessGuide.ts        # Phase-aware South Indian & home wellness tips
 │   ├── types/

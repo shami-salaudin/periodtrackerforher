@@ -181,6 +181,24 @@ export async function toggleMemoryPinned(spaceId: string, item: MemoryItem): Pro
   }
 }
 
+export async function updateMemoryFields(
+  spaceId: string,
+  id: string,
+  fields: { title?: string; body?: string; memoryDate?: string; pinned?: boolean },
+): Promise<void> {
+  const path = `spaces/${spaceId}/memories/${id}`;
+  const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (fields.title !== undefined) payload.title = fields.title.trim().slice(0, 120);
+  if (fields.body !== undefined) payload.body = fields.body.trim().slice(0, 1200);
+  if (fields.memoryDate !== undefined) payload.memoryDate = fields.memoryDate;
+  if (fields.pinned !== undefined) payload.pinned = fields.pinned;
+  try {
+    await updateDoc(doc(db, 'spaces', spaceId, 'memories', id), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
 export async function deleteMemory(spaceId: string, id: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'spaces', spaceId, 'memories', id));

@@ -181,3 +181,18 @@ export function playTestAlert(): void {
   if (!getSoundEnabled()) return;
   playRingBurst();
 }
+
+export function vibrateHeartbeat(): void {
+  vibratePattern([90, 80, 150, 260, 90, 80, 150]);
+}
+
+export function playHeartbeatPulseTone(): void {
+  unlockAudio();
+  vibrateHeartbeat();
+  if (!getSoundEnabled()) return;
+  // Soft warm lub-dub double heartbeat chime
+  playTone(174.61, 0.0, 0.14, 0.16, 'sine'); // F3 lub
+  playTone(220.0, 0.12, 0.2, 0.14, 'sine'); // A3 dub
+  playTone(174.61, 0.55, 0.14, 0.15, 'sine');
+  playTone(220.0, 0.67, 0.22, 0.13, 'sine');
+}

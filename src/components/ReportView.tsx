@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { Printer, Save } from 'lucide-react';
-import { buildClinicalReport } from '../lib/analytics';
+import { buildBbtSeries, buildClinicalReport, computeBbtAnalysis, computeCycles } from '../lib/analytics';
 import { CycleRecord, DailyLog, MedicationItem, UserProfile } from '../types/health';
 
 interface ReportViewProps {
@@ -27,6 +27,19 @@ export function ReportView({
     () => buildClinicalReport(months, cycles, Object.values(dailyLogs), profile),
     [months, cycles, dailyLogs, profile],
   );
+
+  const bbtAnalysis = useMemo(() => {
+    const computed = computeCycles(cycles, profile.typicalPeriodLength || 5);
+    const bbtSeries = buildBbtSeries(
+      Object.values(dailyLogs),
+      profile.preferredTempUnit,
+      computed,
+      report.avgCycleLength,
+      report.avgPeriodLength,
+      profile.lastPeriodStartDate,
+    );
+    return computeBbtAnalysis(bbtSeries, computed, profile.preferredTempUnit);
+  }, [cycles, dailyLogs, profile, report.avgCycleLength, report.avgPeriodLength]);
 
   const activeMeds = medications.filter((m) => m.active);
 
@@ -191,6 +204,24 @@ export function ReportView({
                   {profile.spottingBetweenPeriods || 'never'} spotting · {profile.passesClots || 'never'} clots
                 </dd>
               </div>
+              {profile.trackingGoals && profile.trackingGoals.length > 0 && (
+                <div className="flex justify-between gap-4 border-b border-[#F3ECE3] pb-1.5">
+                  <dt className="text-[#6B5F56]">Care focus modes</dt>
+                  <dd className="text-[#2B2420] font-medium text-right">
+                    {profile.trackingGoals.join(' · ')}
+                  </dd>
+                </div>
+              )}
+              {bbtAnalysis.coverlineDisplay !== null && (
+                <div className="flex justify-between gap-4 border-b border-[#F3ECE3] pb-1.5">
+                  <dt className="text-[#6B5F56]">BBT thermal shift (3-over-6)</dt>
+                  <dd className="text-[#2B2420] font-medium font-mono-nums text-right">
+                    Coverline {bbtAnalysis.coverlineDisplay}°{profile.preferredTempUnit}
+                    {bbtAnalysis.confirmedOvulationDate ? ` · Shift ${bbtAnalysis.confirmedOvulationDate}` : ''}
+                    {bbtAnalysis.lutealLengthDays !== null ? ` · Luteal ${bbtAnalysis.lutealLengthDays}d` : ''}
+                  </dd>
+                </div>
+              )}
               {profile.obgynNotes && (
                 <div className="pt-1">
                   <dt className="text-[#6B5F56] mb-0.5">Clinical history note</dt>

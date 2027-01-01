@@ -18,6 +18,14 @@ import { CycleRecord, DailyLog, MedicationItem, ReminderItem, UserProfile } from
 import { clearPinLock, getPinAutoLock, hasPinLock, savePinLock, setPinAutoLock } from './PinLockScreen';
 import { PWAInstallButton } from './PWAInstallButton';
 
+const CARE_FOCUS_MODES = [
+  'General Wellness',
+  'PCOS Support',
+  'Endo / Pain Relief',
+  'BBT & Fertility Awareness',
+  'Trying to Conceive',
+] as const;
+
 interface ProfileViewProps {
   profile: UserProfile;
   snapshot: CycleSnapshot;
@@ -32,6 +40,7 @@ interface ProfileViewProps {
   reminders: ReminderItem[];
   onEditQuestionnaire: () => void;
   onUpdateUnits: (tempUnit: 'C' | 'F', waterUnit: 'L' | 'oz') => Promise<void>;
+  onUpdateGoals: (goals: string[]) => Promise<void>;
   onSavePartnerEmail: (email: string) => Promise<void>;
   onImportBackup: (data: Partial<ThuliStore>) => Promise<void>;
   onResetAll: () => Promise<void>;
@@ -52,6 +61,7 @@ export function ProfileView({
   reminders,
   onEditQuestionnaire,
   onUpdateUnits,
+  onUpdateGoals,
   onSavePartnerEmail,
   onImportBackup,
   onResetAll,
@@ -231,11 +241,38 @@ export function ProfileView({
                   {profile.usualOvulationSigns?.length ? ` · ${profile.usualOvulationSigns.length} noted` : ''}
                 </p>
               </div>
-              <div className="sm:col-span-2 border-b border-[#F3ECE3] pb-3">
-                <p className="text-xs text-[#6B5F56]">Tracking goals</p>
-                <p className="text-sm text-[#2B2420] mt-0.5">
-                  {profile.trackingGoals?.length ? profile.trackingGoals.join(' · ') : 'Not selected yet'}
-                </p>
+              <div className="sm:col-span-2 border-b border-[#F3ECE3] pb-3 space-y-2">
+                <p className="text-xs text-[#6B5F56]">Care focus modes (tailors insights &amp; clinical report)</p>
+                <div className="flex flex-wrap gap-2">
+                  {CARE_FOCUS_MODES.map((mode) => {
+                    const active = (profile.trackingGoals || []).includes(mode);
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          const current = profile.trackingGoals || [];
+                          const next = active
+                            ? current.filter((g) => g !== mode)
+                            : [...current, mode].slice(0, 10);
+                          void onUpdateGoals(next);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-medium min-h-[36px] transition-colors ${
+                          active
+                            ? 'bg-[#F9EBEF] border-[#B85D6E] text-[#964555]'
+                            : 'bg-[#FAF6F1]/60 border-[#E8DFD5] text-[#6B5F56] hover:text-[#2B2420]'
+                        }`}
+                      >
+                        {mode}
+                      </button>
+                    );
+                  })}
+                </div>
+                {profile.trackingGoals?.length ? (
+                  <p className="text-xs text-[#2B2420]">
+                    Active: {profile.trackingGoals.join(' · ')}
+                  </p>
+                ) : null}
               </div>
               <div className="sm:col-span-2 border-b border-[#F3ECE3] pb-3">
                 <p className="text-xs text-[#6B5F56]">Skin, cravings &amp; digestion baseline</p>
@@ -483,7 +520,7 @@ export function ProfileView({
               </button>
             </div>
             <p className="text-[11px] text-[#6B5F56] leading-relaxed">
-              Tap <strong>Test ring &amp; alert</strong> once on each phone so your browser unlocks ringing sound and vibration. Keep Thuli open in the background or installed on your Home Screen for live call rings.
+              Tap <strong>Test ring &amp; alert</strong> once on each phone so your browser unlocks ringing sound and vibration. Live call rings, heartbeats, and care alerts work <strong>100% free on Spark</strong> while Thuli is open or installed on your Home Screen. (Closed-app background push would require an optional Cloud Function + VAPID key on Firebase Blaze.)
             </p>
             {notifMsg && <p className="text-[11px] text-[#2F4A3A]">{notifMsg}</p>}
             <div className="pt-2 border-t border-[#F3ECE3] flex items-start gap-2 text-[11px] text-[#6B5F56]">
