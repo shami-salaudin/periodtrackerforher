@@ -1,0 +1,236 @@
+<div align="center">
+
+<img src="docs/thuli-banner.png" alt="Thuli — Private Care, Cycle Companion & 2-Person Chat" width="100%" />
+
+# Thuli · <span lang="ta">துளி</span>
+
+### A private, ad-free cycle & care companion, secret chat, voice/video calls, and memory vault — built for **two people who love each other**.
+
+*“Thuli” means **a single drop** in Tamil — small, gentle, quiet, and entirely yours.*
+
+<br />
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-B85D6E?style=flat-square)](LICENSE)
+[![React 19](https://img.shields.io/badge/React-19-2B2420?style=flat-square&logo=react&logoColor=white)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-4E6E5B?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-6E506B?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Firebase](https://img.shields.io/badge/Firebase-Auth_%26_Firestore-A8743E?style=flat-square&logo=firebase&logoColor=white)](https://firebase.google.com)
+[![WebRTC](https://img.shields.io/badge/Calls-WebRTC_P2P-B85D6E?style=flat-square)](docs/ARCHITECTURE.md)
+[![PWA Ready](https://img.shields.io/badge/PWA-Offline_%26_Installable-4E6E5B?style=flat-square)](docs/USER_GUIDE.md)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-2B2420?style=flat-square)](CONTRIBUTING.md)
+
+<br />
+
+[**Why I Built This**](#-why-i-built-thuli) ·
+[**Features**](#-everything-inside-thuli) ·
+[**Make One for Your Partner**](#-make-one-for-your-own-partner-in-10-minutes) ·
+[**Architecture**](#-how-it-works) ·
+[**User Guide**](docs/USER_GUIDE.md) ·
+[**Deploy Free**](docs/DEPLOYMENT.md)
+
+</div>
+
+---
+
+## ♡ Why I Built Thuli
+
+Most period and health apps sell deeply personal data to advertisers, drown calm moments in pop-ups, or ask you to log 20 things every single day.
+
+I wanted something completely different for the person I love — a quiet, warm, magazine-calm little home on her phone that:
+
+- **Works even if she only opens it once a month** (zero broken streaks, zero guilt).
+- **Keeps her data locked strictly between two verified accounts** — no third-party ads, no external tracking, no public sign-ups.
+- **Helps me show up better as a partner** — with gentle phase-aware heads-ups, one-tap care signals (*“Bad cramps”*, *“Need snacks”*, *“Need a hug”*), and a privacy-safe Comfort Card.
+- **Gives us our own private little corner of the internet** — real-time chat, voice notes, view-once photos, WebRTC voice & video calls, and a shared Memory Vault & countdown timeline.
+- **Runs 100% free** on the Firebase Spark tier and Vercel hobby plan.
+
+Because every couple deserves a space like this, I’m opening **Thuli** under the MIT License so anyone can fork it, personalize the names and colors, and gift a private version to their girlfriend, wife, or partner.
+
+---
+
+## ✦ Everything Inside Thuli
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔒 Strictly 2-Person Private Space</h3>
+      <ul>
+        <li>Locked by Firestore Security Rules to <strong>exactly 2 verified emails</strong> (owner + invited partner).</li>
+        <li>Google Sign-In &amp; Email/Password auth with password reset and email verification.</li>
+        <li>Discreet <strong>4-digit PIN lock</strong> (salted SHA-256 locally) with auto-lock when switching apps.</li>
+        <li>Zero ads, zero analytics, zero third-party AI data sharing.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🌸 Calm Cycle &amp; Health Tracking</h3>
+      <ul>
+        <li><strong>Monthly Check-Up (4 calm steps):</strong> log start date, daily flow, peak pain, remedies, mood, sleep, stress, and triggers in ~3 minutes.</li>
+        <li>Optional daily logs (BBT, LH strips, cervical mucus, water, cravings, skin, digestion).</li>
+        <li>Color-coded calendar with predicted periods (<code>Est.</code>), fertile window (<code>F</code>), ovulation (<code>O</code>), and high-pain markers (<code>P</code>).</li>
+        <li><strong>Clinical OB/GYN Report:</strong> 3/6/12-month flags, pattern highlights, doctor questions, and clean print-to-PDF export.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>💬 Secret Chat, Voice Notes &amp; Calls</h3>
+      <ul>
+        <li>Real-time messaging with read double-checks, live typing indicator, reply-to quotes, and emoji reactions.</li>
+        <li><strong>Voice notes</strong> (up to 35s) &amp; compressed <strong>photos</strong> including <strong>View-Once</strong> private photos.</li>
+        <li>One-tap glowing <em>“Thinking of you”</em> love pulse.</li>
+        <li><strong>WebRTC Voice &amp; Video Calls</strong> with mute, camera toggle, flip front/back camera, ringing tones, caller ringback, Android vibration, and tap-to-open notifications.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🤍 Care Signals, Wellness &amp; Memory Vault</h3>
+      <ul>
+        <li><strong>One-tap Care Signals:</strong> <em>Bad cramps</em>, <em>Need snacks</em>, <em>Need a hug</em>, <em>Call tonight</em>, or <em>Quiet rest</em> — instant banner + chime + chat drop with <em>“I’m on it ♡”</em> reply.</li>
+        <li><strong>Partner Autopilot &amp; Comfort Card:</strong> gentle heads-up ~4 days before her period + shareable comfort preferences without exposing medical logs.</li>
+        <li><strong>Guided Relief Mode:</strong> calming 4-4-6 breathing animation + 10/15/20/30-min heat-pad timer.</li>
+        <li><strong>Memory Vault &amp; Countdowns:</strong> pinned love notes, photo keepsakes, and special date countdowns.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+### More Thoughtful Details
+
+| Feature | What It Does |
+| :--- | :--- |
+| **Bilingual (English ↔ தமிழ்)** | Instant in-app language toggle for warm English or Tamil labels and phase names (`ஓய்வு`, `எழுச்சி`, `மலர்ச்சி`, `அமைதி`). |
+| **Installable Mobile App (PWA)** | Full-screen portrait standalone launch on Android &amp; iOS with custom app icons, offline app shell caching, and home-screen unread icon badge. |
+| **Home-Friendly Wellness Guide** | Phase-synced food (rasam, ragi malt, tender coconut, dates, chamomile/tulsi tea), movement, sleep, and skin tips tailored to all 4 cycle phases. |
+| **Analytics &amp; Correlations** | Cycle length chart vs. 21–35 day clinical band, BBT curve, symptom-to-phase matrix, Pearson *r* lifestyle correlations, and ranked remedy effectiveness. |
+| **Own Your Data Forever** | One-click exports for Apple/Google Calendar (`.ics`), spreadsheets (`.csv`), and full JSON backup &amp; restore. |
+| **Built-in 12-Section User Guide** | Printable quick-start manual + searchable 14-term plain-English glossary right inside the app. |
+| **100% Free-Tier Friendly** | Compressed photos &amp; compact audio stored directly inside Firestore documents (zero paid Storage bucket required, zero CORS headaches). |
+
+---
+
+## 🛠 Make One for Your Own Partner in 10 Minutes
+
+Want to gift a private version of **Thuli** to your girlfriend or wife? Everything runs on free tiers (**Firebase Spark** + **Vercel Hobby**).
+
+### 1. Fork &amp; Install
+
+```bash
+git clone https://github.com/YOUR_USERNAME/thuli.git
+cd thuli
+npm install
+```
+
+### 2. Personalize for the Two of You
+
+Update these values with your names, emails, and a unique private space ID (full line-by-line guide in [`docs/SETUP.md`](docs/SETUP.md)):
+
+- `src/lib/spaceService.ts` — change `SPACE_ID` and `OWNER_EMAIL`.
+- `firestore.rules` — update the bootstrap owner email and space ID to match.
+- `index.html`, `src/App.tsx`, `src/components/TodayView.tsx`, `src/components/SignInScreen.tsx`, `src/components/GuideView.tsx`, `src/components/ComfortCard.tsx`, `src/components/MemoriesView.tsx`, `src/lib/localStore.ts` — personalize the partner names and dedication notes.
+
+### 3. Connect Your Own Free Firebase Project
+
+1. Copy `firebase-applet-config.example.json` to `firebase-applet-config.json` and paste your Firebase web app config (plus your Firestore database ID).
+2. In **Firebase Console → Authentication**, enable **Google** and **Email/Password**.
+3. Create a **Cloud Firestore** database and deploy `firestore.rules`.
+
+### 4. Run Locally
+
+```bash
+npm run dev
+```
+
+### 5. Deploy Free on Vercel
+
+Push your fork to GitHub, import it into [Vercel](https://vercel.com), deploy, and add your Vercel hostname to **Firebase Console → Authentication → Settings → Authorized domains**.
+
+Optional: for rock-solid WebRTC calling across strict mobile carrier firewalls worldwide, add the three `VITE_TURN_*` variables from [`.env.example`](.env.example) (e.g., Metered.ca free tier). See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the complete walkthrough.
+
+---
+
+## 🏗 How It Works
+
+```mermaid
+flowchart LR
+  subgraph Devices["Two Devices (PWA · Android / iOS / Desktop)"]
+    A["Partner A Browser / Home Screen App"]
+    B["Partner B Browser / Home Screen App"]
+  end
+
+  subgraph Firebase["Firebase Free Tier (Spark)"]
+    Auth["Firebase Auth<br/>(Google + Email/Password)"]
+    DB["Cloud Firestore<br/>(Strict 2-Email Security Rules)"]
+  end
+
+  subgraph Calls["Direct Calling"]
+    STUN["Free Google STUN<br/>(+ optional TURN Relay)"]
+  end
+
+  A <-->|Auth & Verified Token| Auth
+  B <-->|Auth & Verified Token| Auth
+  A <-->|Real-Time Sync:<br/>Cycles, Chat, Signals,<br/>Vault & WebRTC Signaling| DB
+  B <-->|Real-Time Sync:<br/>Cycles, Chat, Signals,<br/>Vault & WebRTC Signaling| DB
+  A <-.->|Encrypted Peer-to-Peer<br/>Audio / Video Stream| B
+  A -.-> STUN
+  B -.-> STUN
+```
+
+For full schema details, directory layout, WebRTC handshake sequence diagrams, offline Service Worker behavior, and Web Audio synthesis, read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+---
+
+## 🛡 Privacy &amp; Security by Design
+
+- **Allow-listed access:** `firestore.rules` verifies `email_verified == true` and allows access **only** to the space owner UID and the single invited partner email — everyone else is denied at the database layer.
+- **Immutable ownership &amp; schema validation:** Every document validates field types, size limits, and timestamps inside Firestore rules before a write is accepted.
+- **Local-only PIN lock:** Your 4-digit passcode is stored strictly on the device as a salted SHA-256 hash — never sent to any server.
+- **No external tracking:** No ads, no Google Analytics, no third-party telemetry, no external AI APIs reading health logs.
+- **Important for public forks:** Never commit your personal `.env` files, service account keys, or private partner data. Read [`SECURITY.md`](SECURITY.md) before publishing a public fork.
+
+---
+
+## 📚 Documentation
+
+| Document | Purpose |
+| :--- | :--- |
+| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Complete 12-section partner handbook + 14-term plain-English glossary |
+| [`docs/SETUP.md`](docs/SETUP.md) | Step-by-step local setup &amp; how to personalize Thuli for your partner |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Free deployment to Vercel + Firebase + optional TURN relay + mobile PWA install |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Tech stack, Firestore data model, WebRTC signaling flow, and offline sound/PWA design |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to propose features, report bugs, and submit pull requests |
+| [`SECURITY.md`](SECURITY.md) | Responsible disclosure &amp; pre-publish privacy checklist |
+| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Community guidelines (Contributor Covenant) |
+
+---
+
+## 🗺 Roadmap
+
+- [x] Strictly 2-person Firestore space with Google &amp; Email/Password auth
+- [x] Once-a-month Check-Up + optional daily logs + OB/GYN print-to-PDF report
+- [x] Real-time chat, voice notes, compressed photos, view-once photos &amp; WebRTC video/voice calls
+- [x] Offline Web Audio ringtones, ringback tone, vibration, message/care chimes &amp; app icon badge
+- [x] Care Signals, Partner Autopilot, Comfort Card, Wellness Guide &amp; Guided Relief Mode
+- [x] Private Memory Vault &amp; shared countdowns
+- [x] English ↔ தமிழ் toggle, 4-digit PIN lock, installable offline PWA
+- [ ] Optional **Firebase Cloud Messaging (FCM)** serverless push notifications to wake completely closed phones
+- [ ] Optional **Capacitor** wrapper guide for building private Android `.apk` / iOS builds
+- [ ] Customizable color palettes &amp; additional languages (Hindi, Malayalam, Telugu, Spanish)
+- [ ] Partner-configurable cycle templates &amp; custom dedication editor inside the UI (zero code edits to fork!)
+
+Have an idea that would make someone’s partner smile? Open a [feature request](.github/ISSUE_TEMPLATE/feature_request.md)!
+
+---
+
+## 📄 License
+
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
+
+---
+
+<div align="center">
+
+<p>
+  <strong>Made with endless love by Shamim for Nivedha · <span lang="ta">துளி</span></strong><br />
+  <sub>If Thuli inspires you to build something gentle for someone you love, consider giving this repo a ⭐</sub>
+</p>
+
+</div>
