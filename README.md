@@ -83,12 +83,12 @@ Because every couple deserves a space like this, **Thuli** is **free and source-
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🤍 Partner Care, Love Studio &amp; Memory Vault</h3>
+      <h3>🤍 Partner Care, Support Playbook &amp; Memory Vault</h3>
       <ul>
-        <li><strong>Dedicated Partner Care View:</strong> direct Connect Bar, her live cycle snapshot &amp; 7-day comfort forecast, priority urgent alerts, redeemed <strong>Order From Me</strong> coupons, and automatic <strong>Period Care-Kit Prep</strong> checklist 5 days early.</li>
-        <li><strong>Love Jar, Coupons &amp; Open-When Capsules:</strong> daily <em>“Why I Love You Today”</em> cards, 1-tap care coupons (back rub, sweet treat, listen, walk, movie), and time capsules unlocked on Period Day 1, Cramps <code>5+</code>, PMS days, or future dates.</li>
-        <li><strong>Guided Relief Mode &amp; Partner Calm Voice:</strong> calming 4-4-6 breathing circle + 10/15/20/30-min heat-pad timer with her partner’s recorded voice guide + matched symptom remedies.</li>
-        <li><strong>3-Tab Memory Vault &amp; Date Spinner:</strong> Timeline, Countdowns &amp; <strong>On This Day</strong> flashbacks, Open-When Letters, <strong>Shared Bucket List</strong> (with completion photos), and phase-matched date spinner.</li>
+        <li><strong>Live Support Battery &amp; Flare-Up SOS Playbook:</strong> privacy-safe bandwidth dial (<code>Full</code>, <code>Steady</code>, <code>Low · Soft</code>, <code>Flare SOS</code>), daily <em>“Please skip today”</em> boundaries, and a customizable 3-step SOS plan pinned straight to Partner Care.</li>
+        <li><strong>Personal Cycle Fingerprint &amp; After-Storm Debrief:</strong> learns her unique 1–4 day pre-period warning cues (beyond calendar math) and turns post-flare reflections into a ranked <strong>“What Always Works For Her”</strong> playbook.</li>
+        <li><strong>Dedicated Partner Care View:</strong> direct Connect Bar, her live cycle snapshot &amp; 7-day comfort forecast, privacy-safe early rhythm heads-up, priority urgent alerts, redeemed <strong>Order From Me</strong> coupons, and automatic <strong>Period Care-Kit Prep</strong> 5 days early.</li>
+        <li><strong>Love Jar, Relief Mode &amp; 3-Tab Memory Vault:</strong> calming 4-4-6 breathing + Partner Calm Voice, daily Love Jar cards, Open-When Time Capsules, Shared Bucket List, and phase-matched date spinner.</li>
       </ul>
     </td>
   </tr>
@@ -216,6 +216,7 @@ For full schema details, directory layout, WebRTC handshake sequence diagrams, o
 - [x] Real-time chat, voice notes, compressed photos, view-once photos &amp; WebRTC video/voice calls
 - [x] Offline Web Audio ringtones, ringback tone, vibration, message/care chimes &amp; app icon badge
 - [x] Dedicated Partner Care Dashboard, Care-Kit Prep, Love Studio, Date Night Spinner &amp; Partner Calm Voice
+- [x] Personal Pre-Period Cycle Fingerprint, Live Support Battery &amp; Flare-Up SOS Playbook, and After-Storm “What Works” Debrief
 - [x] Daily Love Jar, Order-From-Me Care Coupons, Hold-to-Send Heartbeat &amp; Guided Relief Mode
 - [x] Private 3-Tab Memory Vault (Timeline, On This Day, Open-When Time Capsules &amp; Shared Bucket List)
 - [x] BBT 3-over-6 thermal shift coverline, 7-day comfort outlook, medication streaks &amp; Smart Discoveries

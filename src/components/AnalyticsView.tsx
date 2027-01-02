@@ -23,6 +23,7 @@ import {
   buildSymptomPhaseMatrix,
   buildTriggerStats,
   computeBbtAnalysis,
+  computeCycleFingerprint,
   computeCycles,
   CycleSnapshot,
 } from '../lib/analytics';
@@ -146,6 +147,11 @@ export function AnalyticsView({
     [filteredCycles, filteredLogs, snapshot, profile.dailyWaterGoalMl],
   );
 
+  const fingerprint = useMemo(
+    () => computeCycleFingerprint(cycles, dailyLogs, snapshot),
+    [cycles, dailyLogs, snapshot],
+  );
+
   const avgPain = filteredLogs.length
     ? (filteredLogs.reduce((s, l) => s + l.painLevel, 0) / filteredLogs.length).toFixed(1)
     : '—';
@@ -264,6 +270,56 @@ export function AnalyticsView({
           })}
         </section>
       )}
+
+      {/* Personal Pre-Period Early-Warning Fingerprint */}
+      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl text-[#2B2420]">Personal pre-period fingerprint</h2>
+            <p className="text-xs text-[#6B5F56] mt-0.5">
+              Instead of relying on generic calendar math, Thuli learns the specific symptoms, mood shifts, cravings, short sleep, or BBT dips that appear 1–4 days before your period.
+            </p>
+          </div>
+          <span className="text-xs font-mono-nums text-[#6E506B] shrink-0">
+            {fingerprint.cyclesAnalyzed} {fingerprint.cyclesAnalyzed === 1 ? 'cycle' : 'cycles'} analyzed
+          </span>
+        </div>
+
+        {fingerprint.activeSignalMessage && (
+          <p className="text-xs sm:text-sm text-[#6B2F3B] bg-[#F9EBEF] border border-[#E9CFD6] rounded-xl px-4 py-3 leading-relaxed">
+            {fingerprint.activeSignalMessage}
+          </p>
+        )}
+
+        {fingerprint.cues.length === 0 ? (
+          <p className="text-xs text-[#6B5F56] py-4 leading-relaxed">
+            Log symptoms, moods, sleep, or waking BBT in the 1–4 days leading up to your period across 1–2 cycles to unlock your unique early-warning cues here.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {fingerprint.cues.map((cue) => (
+              <div
+                key={cue.key}
+                className={`p-3.5 rounded-xl border ${
+                  cue.matchedNow
+                    ? 'bg-[#F9EBEF]/75 border-[#B85D6E]/55'
+                    : 'bg-[#FAF6F1]/75 border-[#EFE7DD]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[#2B2420]">{cue.label}</p>
+                  {cue.matchedNow && (
+                    <span className="text-[10px] font-semibold text-[#964555]">Active now</span>
+                  )}
+                </div>
+                <p className="text-[11px] font-mono-nums text-[#6B5F56] mt-1">
+                  Seen in {cue.cycleHits}/{cue.cyclesAnalyzed} cycles · ~{cue.medianLeadDays}d before Day 1
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Row 1: Cycle Length Trend + BBT Curve */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -74,11 +74,94 @@ export function encodeBucketTitle(done: boolean, rawTitle: string): string {
   return `[BUCKET:${done ? 'done' : 'todo'}] ${clean}`.slice(0, 120);
 }
 
+export type BatteryLevel = 'full' | 'steady' | 'low' | 'sos';
+
+export interface SupportProtocolData {
+  battery: BatteryLevel;
+  careNeeds: string[];
+  skipToday: string;
+  flarePlan: string[];
+  updatedDate: string;
+}
+
+export interface AfterStormDebrief {
+  memory: MemoryItem;
+  helpedTags: string[];
+  note: string;
+  dateKey: string;
+}
+
+export const SUPPORT_PROTOCOL_TITLE = '[SUPPORT_PROTOCOL] Live Capacity & Care Boundaries';
+export const AFTER_STORM_TITLE_PREFIX = '[AFTER_STORM]';
+
+export const DEFAULT_FLARE_PLAN = [
+  'Bring a warm hot-water bag + ginger or jeera tea',
+  'Dim bright lights & take over meals/chores quietly',
+  'Hold softly or give quiet space — zero pressure to talk',
+];
+
+export const DEFAULT_SUPPORT_PROTOCOL: SupportProtocolData = {
+  battery: 'steady',
+  careNeeds: [],
+  skipToday: '',
+  flarePlan: DEFAULT_FLARE_PLAN,
+  updatedDate: '',
+};
+
+export function encodeSupportProtocolBody(data: SupportProtocolData): string {
+  const payload: SupportProtocolData = {
+    battery: data.battery,
+    careNeeds: data.careNeeds.slice(0, 6),
+    skipToday: data.skipToday.trim().slice(0, 140),
+    flarePlan: data.flarePlan.map((s) => s.trim().slice(0, 120)).filter(Boolean).slice(0, 4),
+    updatedDate: data.updatedDate,
+  };
+  return JSON.stringify(payload).slice(0, 1180);
+}
+
+export function decodeSupportProtocolBody(body?: string): SupportProtocolData {
+  if (!body) return DEFAULT_SUPPORT_PROTOCOL;
+  try {
+    const parsed = JSON.parse(body) as Partial<SupportProtocolData>;
+    const validBattery: BatteryLevel =
+      parsed.battery === 'full' || parsed.battery === 'steady' || parsed.battery === 'low' || parsed.battery === 'sos'
+        ? parsed.battery
+        : 'steady';
+    return {
+      battery: validBattery,
+      careNeeds: Array.isArray(parsed.careNeeds)
+        ? parsed.careNeeds.filter((x): x is string => typeof x === 'string').slice(0, 6)
+        : [],
+      skipToday: typeof parsed.skipToday === 'string' ? parsed.skipToday : '',
+      flarePlan:
+        Array.isArray(parsed.flarePlan) && parsed.flarePlan.length > 0
+          ? parsed.flarePlan.filter((x): x is string => typeof x === 'string').slice(0, 4)
+          : DEFAULT_FLARE_PLAN,
+      updatedDate: typeof parsed.updatedDate === 'string' ? parsed.updatedDate : '',
+    };
+  } catch {
+    return DEFAULT_SUPPORT_PROTOCOL;
+  }
+}
+
+export function encodeAfterStormTitle(dateKey: string): string {
+  return `${AFTER_STORM_TITLE_PREFIX} ${dateKey}`.slice(0, 120);
+}
+
+export function encodeAfterStormBody(helpedTags: string[], note: string): string {
+  return JSON.stringify({
+    helpedTags: helpedTags.slice(0, 5),
+    note: note.trim().slice(0, 400),
+  }).slice(0, 1180);
+}
+
 export function parseMemoryCategory(item: MemoryItem):
   | { type: 'capsule'; capsule: ParsedCapsule }
   | { type: 'lovejar'; note: ParsedLoveJarNote }
   | { type: 'relief-voice'; memory: MemoryItem }
   | { type: 'bucket'; bucket: ParsedBucketItem }
+  | { type: 'support-protocol'; protocol: SupportProtocolData; memory: MemoryItem }
+  | { type: 'after-storm'; debrief: AfterStormDebrief }
   | { type: 'standard'; memory: MemoryItem } {
   const t = item.title || '';
 
@@ -108,6 +191,39 @@ export function parseMemoryCategory(item: MemoryItem):
 
   if (t.startsWith('[RELIEF_VOICE]')) {
     return { type: 'relief-voice', memory: item };
+  }
+
+  if (t.startsWith('[SUPPORT_PROTOCOL]')) {
+    return {
+      type: 'support-protocol',
+      protocol: decodeSupportProtocolBody(item.body),
+      memory: item,
+    };
+  }
+
+  if (t.startsWith(AFTER_STORM_TITLE_PREFIX)) {
+    let helpedTags: string[] = [];
+    let note = '';
+    try {
+      const parsed = JSON.parse(item.body || '{}') as { helpedTags?: unknown; note?: unknown };
+      if (Array.isArray(parsed.helpedTags)) {
+        helpedTags = parsed.helpedTags.filter((x): x is string => typeof x === 'string');
+      }
+      if (typeof parsed.note === 'string') {
+        note = parsed.note;
+      }
+    } catch {
+      note = item.body || '';
+    }
+    return {
+      type: 'after-storm',
+      debrief: {
+        memory: item,
+        helpedTags,
+        note,
+        dateKey: item.memoryDate,
+      },
+    };
   }
 
   const bucketMatch = t.match(/^\[BUCKET:(todo|done)\]\s*(.*)$/);
@@ -407,3 +523,80 @@ export function getMedicationStreak(
   }
   return streak;
 }
+
+export const BATTERY_META: Record<
+  BatteryLevel,
+  { label: string; shortLabel: string; partnerSummary: string; toneClass: string }
+> = {
+  full: {
+    label: 'Full battery',
+    shortLabel: 'Full',
+    partnerSummary: 'Feeling energized and open for plans, walks, and playful chats.',
+    toneClass: 'bg-[#EAF1EC] border-[#C9D9CF] text-[#2F4A3A]',
+  },
+  steady: {
+    label: 'Steady battery',
+    shortLabel: 'Steady',
+    partnerSummary: 'Normal day — steady warmth and gentle check-ins fit well.',
+    toneClass: 'bg-[#FAF6F1] border-[#E8DFD5] text-[#2B2420]',
+  },
+  low: {
+    label: 'Low — Soft mode',
+    shortLabel: 'Low · Soft',
+    partnerSummary: 'Running low on social/physical energy today — handle little things quietly and keep conversations soft.',
+    toneClass: 'bg-[#F2ECF1] border-[#D9CBD8] text-[#553C53]',
+  },
+  sos: {
+    label: 'Flare-Up SOS',
+    shortLabel: 'Flare SOS',
+    partnerSummary: 'Strong pain or emotional overwhelm right now — switch straight to her Flare-Up Playbook below.',
+    toneClass: 'bg-[#F9EBEF] border-[#B85D6E]/55 text-[#6B2F3B]',
+  },
+};
+
+export const CARE_NEED_OPTIONS = [
+  'Just listen — no fixing',
+  'Handle meals or errands quietly',
+  'Warm tea & heating pad',
+  'Quiet cuddles, minimal talking',
+  'Solo rest space for a bit',
+  'Extra gentle reassurance',
+] as const;
+
+export const AFTER_STORM_HELP_OPTIONS = [
+  'Warm tea / comforting drink',
+  'Heating pad ready in time',
+  'Just listening without fixing',
+  'Handling chores / meals silently',
+  'Quiet solo rest space',
+  'Long hug & gentle words',
+] as const;
+
+export function buildWhatWorksPlaybook(debriefs: AfterStormDebrief[]): {
+  topActions: { label: string; count: number }[];
+  latestNote: string | null;
+  totalReviews: number;
+} {
+  const counts = new Map<string, number>();
+  let latestNote: string | null = null;
+  const sorted = [...debriefs].sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+
+  for (const d of sorted) {
+    if (!latestNote && d.note.trim()) latestNote = d.note.trim();
+    for (const tag of d.helpedTags) {
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+
+  const topActions = Array.from(counts.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  return {
+    topActions,
+    latestNote,
+    totalReviews: debriefs.length,
+  };
+}
+

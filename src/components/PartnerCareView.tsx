@@ -2,7 +2,9 @@ import { FormEvent, useMemo, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { User } from 'firebase/auth';
 import {
+  Activity,
   ArrowRight,
+  Battery,
   CalendarDays,
   CalendarHeart,
   Check,
@@ -15,19 +17,30 @@ import {
   Phone,
   RefreshCw,
   Send,
+  ShieldAlert,
   ShoppingBag,
   Sparkles,
   Video,
 } from 'lucide-react';
-import { buildSevenDayForecast, computeCycles, CycleSnapshot } from '../lib/analytics';
 import {
+  buildSevenDayForecast,
+  computeCycleFingerprint,
+  computeCycles,
+  CycleSnapshot,
+} from '../lib/analytics';
+import {
+  AfterStormDebrief,
+  BATTERY_META,
+  buildWhatWorksPlaybook,
   DATE_NIGHT_IDEAS,
+  DEFAULT_SUPPORT_PROTOCOL,
   encodeCapsuleTitle,
   encodeLoveJarTitle,
   encodeReliefVoiceTitle,
   getOnThisDayMemories,
   parseMemoryCategory,
   PARTNER_CARE_KIT_ITEMS,
+  SupportProtocolData,
 } from '../lib/coupleFeatures';
 import { addMemory, CareSignal, CountdownItem, deleteMemory, MemoryItem } from '../lib/memoryService';
 import { PHASE_WELLNESS_PLANS } from '../lib/wellnessGuide';
@@ -115,6 +128,7 @@ interface PartnerCareViewProps {
   cycles: CycleRecord[];
   snapshot: CycleSnapshot;
   todayLog?: DailyLog;
+  dailyLogs?: Record<string, DailyLog>;
   careSignals: CareSignal[];
   memories: MemoryItem[];
   countdowns: CountdownItem[];
@@ -139,6 +153,7 @@ export function PartnerCareView({
   cycles,
   snapshot,
   todayLog,
+  dailyLogs = {},
   careSignals,
   memories,
   countdowns,
@@ -157,6 +172,7 @@ export function PartnerCareView({
   const [sendingNote, setSendingNote] = useState(false);
   const [checkedPrep, setCheckedPrep] = useState<Record<string, boolean>>({});
   const [checkedKit, setCheckedKit] = useState<Record<string, boolean>>({});
+  const [checkedSosSteps, setCheckedSosSteps] = useState<Record<string, boolean>>({});
   const [showKitAlways, setShowKitAlways] = useState(false);
 
   // Love Studio: Relief voice note + Quick Love Jar / Open-When composer
@@ -191,6 +207,28 @@ export function PartnerCareView({
   const existingReliefVoice = useMemo(
     () => memories.find((m) => parseMemoryCategory(m).type === 'relief-voice'),
     [memories],
+  );
+
+  const { supportProtocol, whatWorksPlaybook } = useMemo(() => {
+    let protocol: SupportProtocolData = DEFAULT_SUPPORT_PROTOCOL;
+    const debriefs: AfterStormDebrief[] = [];
+    for (const m of memories) {
+      const cat = parseMemoryCategory(m);
+      if (cat.type === 'support-protocol') {
+        protocol = cat.protocol;
+      } else if (cat.type === 'after-storm') {
+        debriefs.push(cat.debrief);
+      }
+    }
+    return {
+      supportProtocol: protocol,
+      whatWorksPlaybook: buildWhatWorksPlaybook(debriefs),
+    };
+  }, [memories]);
+
+  const fingerprint = useMemo(
+    () => computeCycleFingerprint(cycles, dailyLogs, snapshot),
+    [cycles, dailyLogs, snapshot],
   );
 
   const onThisDay = useMemo(
@@ -448,6 +486,151 @@ export function PartnerCareView({
             >
               <Sparkles className="w-3.5 h-3.5" />
               Tell her snacks are ready
+            </button>
+          </div>
+        )}
+
+        {/* Live Consent-Scoped Support Battery, Boundaries & Flare-Up SOS Playbook */}
+        {(() => {
+          const batteryMeta = BATTERY_META[supportProtocol.battery];
+          const isSos = supportProtocol.battery === 'sos';
+          const hasProtocolDetails =
+            Boolean(supportProtocol.updatedDate) ||
+            supportProtocol.careNeeds.length > 0 ||
+            Boolean(supportProtocol.skipToday) ||
+            isSos;
+
+          if (!hasProtocolDetails) return null;
+
+          return (
+            <div
+              className={`p-5 sm:p-6 rounded-2xl border space-y-4 ${
+                isSos
+                  ? 'bg-[#F9EBEF] border-[#B85D6E]/55'
+                  : 'bg-white border-[#E8DFD5]'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-[#6E506B] inline-flex items-center gap-1.5">
+                    {isSos ? (
+                      <ShieldAlert className="w-4 h-4 text-[#964555]" />
+                    ) : (
+                      <Battery className="w-4 h-4 text-[#4E6E5B]" />
+                    )}
+                    <span>
+                      {partnerName}’s Live Capacity · {batteryMeta.label}
+                    </span>
+                  </p>
+                  <p className="text-sm text-[#2B2420] leading-relaxed">
+                    {batteryMeta.partnerSummary}
+                  </p>
+                </div>
+                <span
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap self-start sm:self-auto ${batteryMeta.toneClass}`}
+                >
+                  {batteryMeta.shortLabel}
+                </span>
+              </div>
+
+              {supportProtocol.careNeeds.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-[#EFE7DD]">
+                  <p className="text-[11px] font-semibold text-[#6B5F56] uppercase tracking-wider">
+                    How she asked to be supported today
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {supportProtocol.careNeeds.map((need) => (
+                      <span
+                        key={need}
+                        className="px-3 py-1.5 rounded-xl bg-[#FAF6F1] border border-[#E8DFD5] text-xs font-medium text-[#2B2420]"
+                      >
+                        {need}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {supportProtocol.skipToday && (
+                <div className="px-4 py-3 rounded-xl bg-[#FAF6F1] border border-[#E8DFD5] text-xs text-[#2B2420]">
+                  <span className="font-semibold text-[#964555]">Please skip today: </span>
+                  {supportProtocol.skipToday}
+                </div>
+              )}
+
+              {isSos && (
+                <div className="p-4 rounded-xl bg-white border border-[#E9CFD6] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#964555] uppercase tracking-wider">
+                      Her Flare-Up SOS Playbook
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onSendSupportSignal('rest-easy', PARTNER_SUPPORT_SIGNALS[4].label)
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#B85D6E] text-white text-xs font-medium hover:bg-[#964555] min-h-[34px] self-start sm:self-auto"
+                    >
+                      <Heart className="w-3.5 h-3.5" />
+                      Send calm reassurance ♡
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {supportProtocol.flarePlan.map((step, idx) => {
+                      const done = Boolean(checkedSosSteps[step]);
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() =>
+                            setCheckedSosSteps((prev) => ({ ...prev, [step]: !prev[step] }))
+                          }
+                          className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left text-xs min-h-[42px] ${
+                            done
+                              ? 'bg-[#EAF1EC] border-[#C9D9CF] text-[#2F4A3A]'
+                              : 'bg-[#FAF6F1]/70 border-[#E8DFD5] text-[#2B2420]'
+                          }`}
+                        >
+                          <span className={done ? 'line-through font-medium' : ''}>
+                            {idx + 1}. {step}
+                          </span>
+                          <span
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                              done ? 'bg-[#4E6E5B] border-[#4E6E5B] text-white' : 'border-[#CFC5BA]'
+                            }`}
+                          >
+                            {done && <Check className="w-2.5 h-2.5" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Privacy-Safe Early Rhythm Cue / Advance Period Heads-Up */}
+        {fingerprint.activeSignalMessage && !higherPainToday && !periodSoon && (
+          <div className="px-5 py-4 rounded-2xl bg-[#F2ECF1]/75 border border-[#D9CBD8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-[#6E506B] uppercase tracking-wider flex items-center gap-1.5">
+                <Activity className="w-3.5 h-3.5" />
+                Early rhythm heads-up
+              </p>
+              <p className="text-sm text-[#2B2420]">
+                Her recurring pre-period rhythm cues appeared today — quiet prep &amp; gentle warmth help right now.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                void onSendSupportSignal('bringing-tea', PARTNER_SUPPORT_SIGNALS[0].label)
+              }
+              className="px-4 py-2 rounded-xl bg-[#6E506B] text-white text-xs font-medium hover:bg-[#553C53] shrink-0 min-h-[38px]"
+            >
+              Offer warm drink ☕
             </button>
           </div>
         )}
@@ -983,6 +1166,53 @@ export function PartnerCareView({
             Recommended nourishment for her today: <span className="text-[#2B2420]">{wellnessPlan.foods}</span>
           </p>
         </div>
+      </section>
+
+      {/* "What Always Works For Her" Playbook (Built from After-Storm Debriefs) */}
+      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-medium text-[#4E6E5B]">
+              Trained by {partnerName}’s post-cycle reflections
+            </p>
+            <h2 className="font-display text-xl text-[#2B2420]">
+              What always works for {partnerName}
+            </h2>
+          </div>
+          <span className="text-xs font-mono-nums text-[#6B5F56]">
+            {whatWorksPlaybook.totalReviews}{' '}
+            {whatWorksPlaybook.totalReviews === 1 ? 'review' : 'reviews'} saved
+          </span>
+        </div>
+
+        {whatWorksPlaybook.topActions.length === 0 && !whatWorksPlaybook.latestNote ? (
+          <p className="text-xs text-[#6B5F56] leading-relaxed">
+            As {partnerName} logs quick “What actually helped most” reflections after cramps or PMS days, her highest-rated actions appear ranked right here so you never have to guess.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {whatWorksPlaybook.topActions.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {whatWorksPlaybook.topActions.map((act) => (
+                  <div
+                    key={act.label}
+                    className="px-4 py-3 rounded-xl bg-[#EAF1EC]/70 border border-[#C9D9CF] flex items-center justify-between gap-2"
+                  >
+                    <span className="text-xs font-medium text-[#2B2420]">{act.label}</span>
+                    <span className="text-[11px] font-mono-nums font-semibold text-[#2F4A3A] shrink-0">
+                      Worked {act.count}×
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {whatWorksPlaybook.latestNote && (
+              <p className="text-xs text-[#6B5F56] italic bg-[#FAF6F1] border border-[#EFE7DD] rounded-xl px-4 py-3 leading-relaxed">
+                Latest tip from {partnerName}: “{whatWorksPlaybook.latestNote}”
+              </p>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

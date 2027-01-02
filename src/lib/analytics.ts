@@ -995,3 +995,162 @@ export function buildSevenDayForecast(
   }
   return days;
 }
+
+export interface FingerprintCue {
+  key: string;
+  label: string;
+  category: 'symptom' | 'mood' | 'craving' | 'sleep' | 'pain' | 'bbt';
+  cycleHits: number;
+  cyclesAnalyzed: number;
+  medianLeadDays: number;
+  matchedNow: boolean;
+}
+
+export interface CycleFingerprintSummary {
+  cyclesAnalyzed: number;
+  cues: FingerprintCue[];
+  matchedCues: FingerprintCue[];
+  activeSignalMessage: string | null;
+}
+
+function extractDailyCues(log: DailyLog, prevMeanBbt?: number): {
+  key: string;
+  label: string;
+  category: FingerprintCue['category'];
+}[] {
+  const cues: { key: string; label: string; category: FingerprintCue['category'] }[] = [];
+  for (const s of log.symptoms || []) {
+    cues.push({ key: `sym:${s}`, label: s, category: 'symptom' });
+  }
+  for (const m of log.moods || []) {
+    if (['Sensitive', 'Anxious', 'Irritable', 'Low mood'].includes(m)) {
+      cues.push({ key: `mood:${m}`, label: `${m} mood`, category: 'mood' });
+    }
+  }
+  for (const c of log.cravings || []) {
+    cues.push({ key: `crav:${c}`, label: `${c} cravings`, category: 'craving' });
+  }
+  if (typeof log.sleepHours === 'number' && log.sleepHours > 0 && log.sleepHours < 6.5) {
+    cues.push({ key: 'sleep:short', label: 'Short sleep (<6.5h)', category: 'sleep' });
+  }
+  if (log.painLevel >= 3) {
+    cues.push({ key: 'pain:onset', label: 'Early cramp/pain onset', category: 'pain' });
+  }
+  if (typeof log.bbtC === 'number' && typeof prevMeanBbt === 'number' && prevMeanBbt - log.bbtC >= 0.15) {
+    cues.push({ key: 'bbt:dip', label: 'Pre-period BBT dip', category: 'bbt' });
+  }
+  return cues;
+}
+
+export function computeCycleFingerprint(
+  cycles: CycleRecord[],
+  dailyLogs: Record<string, DailyLog>,
+  snapshot: CycleSnapshot,
+): CycleFingerprintSummary {
+  const sortedCycles = [...cycles].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const cueStats = new Map<
+    string,
+    { label: string; category: FingerprintCue['category']; cycles: Set<string>; leadDays: number[] }
+  >();
+  let cyclesAnalyzed = 0;
+
+  for (const cyc of sortedCycles) {
+    const start = safeParseDate(cyc.startDate);
+    if (!start) continue;
+
+    // Collect pre-period window logs (1 to 4 days prior to cycle startDate)
+    const windowLogs: { lead: number; log: DailyLog }[] = [];
+    for (let lead = 1; lead <= 4; lead++) {
+      const dk = format(subDays(start, lead), 'yyyy-MM-dd');
+      const log = dailyLogs[dk];
+      if (log) windowLogs.push({ lead, log });
+    }
+    if (windowLogs.length === 0) continue;
+
+    cyclesAnalyzed += 1;
+
+    // Prior 5-9 days average BBT for dip detection
+    const priorBbt: number[] = [];
+    for (let offset = 5; offset <= 10; offset++) {
+      const dk = format(subDays(start, offset), 'yyyy-MM-dd');
+      const b = dailyLogs[dk]?.bbtC;
+      if (typeof b === 'number') priorBbt.push(b);
+    }
+    const prevMeanBbt = priorBbt.length >= 2 ? mean(priorBbt) : undefined;
+
+    for (const { lead, log } of windowLogs) {
+      for (const cue of extractDailyCues(log, prevMeanBbt)) {
+        const entry = cueStats.get(cue.key) || {
+          label: cue.label,
+          category: cue.category,
+          cycles: new Set<string>(),
+          leadDays: [],
+        };
+        if (!entry.cycles.has(cyc.id)) {
+          entry.cycles.add(cyc.id);
+          entry.leadDays.push(lead);
+        }
+        cueStats.set(cue.key, entry);
+      }
+    }
+  }
+
+  // Check active cues in today + yesterday logs
+  const todayDate = safeParseDate(snapshot.todayKey) ?? new Date();
+  const yesterdayKey = format(subDays(todayDate, 1), 'yyyy-MM-dd');
+  const recentLogs = [dailyLogs[snapshot.todayKey], dailyLogs[yesterdayKey]].filter(Boolean) as DailyLog[];
+  const recentBbtBaseline: number[] = [];
+  for (let offset = 3; offset <= 8; offset++) {
+    const dk = format(subDays(todayDate, offset), 'yyyy-MM-dd');
+    const b = dailyLogs[dk]?.bbtC;
+    if (typeof b === 'number') recentBbtBaseline.push(b);
+  }
+  const recentMeanBbt = recentBbtBaseline.length >= 2 ? mean(recentBbtBaseline) : undefined;
+
+  const activeKeys = new Set<string>();
+  for (const rl of recentLogs) {
+    for (const cue of extractDailyCues(rl, recentMeanBbt)) {
+      activeKeys.add(cue.key);
+    }
+  }
+
+  const minHits = cyclesAnalyzed >= 3 ? 2 : 1;
+  const cues: FingerprintCue[] = Array.from(cueStats.entries())
+    .map(([key, stat]) => {
+      const sortedLeads = [...stat.leadDays].sort((a, b) => a - b);
+      const mid = sortedLeads[Math.floor(sortedLeads.length / 2)] || 2;
+      return {
+        key,
+        label: stat.label,
+        category: stat.category,
+        cycleHits: stat.cycles.size,
+        cyclesAnalyzed,
+        medianLeadDays: mid,
+        matchedNow: activeKeys.has(key),
+      };
+    })
+    .filter((c) => c.cycleHits >= minHits)
+    .sort((a, b) => b.cycleHits - a.cycleHits || a.medianLeadDays - b.medianLeadDays)
+    .slice(0, 4);
+
+  const matchedCues = cues.filter((c) => c.matchedNow);
+
+  let activeSignalMessage: string | null = null;
+  const inPrePeriodRange =
+    snapshot.phase !== 'menstrual' &&
+    (snapshot.daysUntilNextPeriod === null || snapshot.daysUntilNextPeriod <= 6);
+
+  if (inPrePeriodRange && cyclesAnalyzed >= 1 && (matchedCues.length >= 2 || (matchedCues.length === 1 && snapshot.daysUntilNextPeriod !== null && snapshot.daysUntilNextPeriod <= 4))) {
+    const names = matchedCues.map((c) => c.label).slice(0, 3).join(' + ');
+    const avgLead = Math.round(mean(matchedCues.map((c) => c.medianLeadDays)));
+    activeSignalMessage = `Your body's early-warning cues (${names}) appeared — historically these show up ~${avgLead} ${avgLead === 1 ? 'day' : 'days'} before your period.`;
+  }
+
+  return {
+    cyclesAnalyzed,
+    cues,
+    matchedCues,
+    activeSignalMessage,
+  };
+}
+

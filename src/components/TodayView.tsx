@@ -2,11 +2,13 @@ import { FormEvent, useMemo, useState } from 'react';
 import { addDays, format, parseISO, subDays } from 'date-fns';
 import { User } from 'firebase/auth';
 import {
+  Activity,
   ArrowRight,
   BookOpen,
   CalendarHeart,
   CalendarPlus,
   Check,
+  ChevronDown,
   Droplets,
   Flame,
   Gift,
@@ -26,6 +28,7 @@ import {
 import {
   buildSevenDayForecast,
   buildSmartDiscoveries,
+  computeCycleFingerprint,
   computeCycles,
   CycleSnapshot,
   formatTemp,
@@ -34,8 +37,13 @@ import {
 import { APP_OWNER_NAME, APP_PARTNER_NAME } from '../lib/appConfig';
 import { getContextualTips, PHASE_CARE_GUIDES } from '../lib/careContent';
 import {
+  AFTER_STORM_HELP_OPTIONS,
+  AfterStormDebrief,
+  buildWhatWorksPlaybook,
   DATE_NIGHT_IDEAS,
   describeCapsuleTrigger,
+  encodeAfterStormBody,
+  encodeAfterStormTitle,
   getMatchedRemediesForLog,
   getMedicationStreak,
   getOnThisDayMemories,
@@ -68,6 +76,7 @@ import { ComfortCard } from './ComfortCard';
 import { CycleRing } from './CycleRing';
 import { HoldHeartbeatButton } from './HoldHeartbeatButton';
 import { PartnerCareView } from './PartnerCareView';
+import { SupportProtocolCard } from './SupportProtocolCard';
 
 const QUICK_FLOW_OPTIONS: { value: DailyFlow; label: string }[] = [
   { value: 'none', label: 'None' },
@@ -169,6 +178,11 @@ export function TodayView({
   const [jarOffset, setJarOffset] = useState(0);
   const [jarSavedNotice, setJarSavedNotice] = useState(false);
   const [dateIdx, setDateIdx] = useState(0);
+  const [debriefOpen, setDebriefOpen] = useState(false);
+  const [debriefTags, setDebriefTags] = useState<string[]>([]);
+  const [debriefNote, setDebriefNote] = useState('');
+  const [debriefSaving, setDebriefSaving] = useState(false);
+  const [debriefSavedMsg, setDebriefSavedMsg] = useState('');
 
   const selectedLog = dailyLogs[selectedDateKey];
   const todayKey = snapshot.todayKey;
@@ -224,9 +238,10 @@ export function TodayView({
     [cycles, profile.typicalPeriodLength],
   );
 
-  const { unlockedCapsules, loveJarDeck, onThisDay } = useMemo(() => {
+  const { unlockedCapsules, loveJarDeck, onThisDay, afterStormDebriefs } = useMemo(() => {
     const caps: ParsedCapsule[] = [];
     const customJar: { headline: string; body: string; author?: string }[] = [];
+    const debriefs: AfterStormDebrief[] = [];
     for (const m of memories) {
       const cat = parseMemoryCategory(m);
       if (cat.type === 'capsule') {
@@ -239,6 +254,8 @@ export function TodayView({
           body: cat.note.body,
           author: cat.note.memory.authorName,
         });
+      } else if (cat.type === 'after-storm') {
+        debriefs.push(cat.debrief);
       }
     }
     const combinedDeck: { headline: string; body: string; author?: string }[] = [
@@ -249,8 +266,18 @@ export function TodayView({
       unlockedCapsules: caps,
       loveJarDeck: combinedDeck,
       onThisDay: getOnThisDayMemories(memories, todayKey),
+      afterStormDebriefs: debriefs,
     };
   }, [memories, snapshot, todayLog, careSignals, todayKey]);
+
+  const fingerprint = useMemo(
+    () => computeCycleFingerprint(cycles, dailyLogs, snapshot),
+    [cycles, dailyLogs, snapshot],
+  );
+  const whatWorksPlaybook = useMemo(
+    () => buildWhatWorksPlaybook(afterStormDebriefs),
+    [afterStormDebriefs],
+  );
 
   const dayNumberSeed = Number(todayKey.replace(/-/g, '')) || 1;
   const activeJarNote = loveJarDeck[(dayNumberSeed + jarOffset) % loveJarDeck.length];
@@ -286,6 +313,7 @@ export function TodayView({
         cycles={cycles}
         snapshot={snapshot}
         todayLog={todayLog}
+        dailyLogs={dailyLogs}
         careSignals={careSignals}
         memories={memories}
         countdowns={countdowns}
@@ -392,6 +420,33 @@ export function TodayView({
       setConfirmPeriodStart(false);
     } finally {
       setSavingQuickAction(false);
+    }
+  };
+
+  const handleToggleDebriefTag = (tag: string) => {
+    setDebriefTags((prev) =>
+      prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag].slice(0, 5),
+    );
+  };
+
+  const handleSaveDebrief = async (e: FormEvent) => {
+    e.preventDefault();
+    if ((debriefTags.length === 0 && !debriefNote.trim()) || debriefSaving) return;
+    setDebriefSaving(true);
+    setDebriefSavedMsg('');
+    try {
+      await addMemory(spaceId, user, herName, {
+        kind: 'note',
+        title: encodeAfterStormTitle(todayKey),
+        body: encodeAfterStormBody(debriefTags, debriefNote),
+        memoryDate: todayKey,
+      });
+      setDebriefTags([]);
+      setDebriefNote('');
+      setDebriefOpen(false);
+      setDebriefSavedMsg(`Saved to ${partnerName}’s “What Always Works” Playbook ♡`);
+    } finally {
+      setDebriefSaving(false);
     }
   };
 
@@ -748,6 +803,72 @@ export function TodayView({
         </section>
       )}
 
+      {/* Personal Cycle Early-Warning Fingerprint */}
+      {(fingerprint.activeSignalMessage || fingerprint.cues.length > 0) && (
+        <section
+          className={`rounded-2xl border p-5 sm:p-6 space-y-3.5 ${
+            fingerprint.activeSignalMessage
+              ? 'bg-[#F9EBEF]/75 border-[#E9CFD6]'
+              : 'bg-white border-[#E8DFD5]'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-[#6E506B] inline-flex items-center gap-1.5">
+                <Activity className="w-3.5 h-3.5" />
+                Personal pre-period fingerprint · {fingerprint.cyclesAnalyzed}{' '}
+                {fingerprint.cyclesAnalyzed === 1 ? 'cycle' : 'cycles'} learned
+              </p>
+              <h2 className="font-display text-xl text-[#2B2420] mt-0.5">
+                {fingerprint.activeSignalMessage
+                  ? 'Early body cues active today'
+                  : 'Your recurring pre-period signature'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('analytics')}
+              className="text-xs font-medium text-[#6E506B] hover:underline underline-offset-4 self-start sm:self-auto whitespace-nowrap"
+            >
+              View full pattern →
+            </button>
+          </div>
+
+          {fingerprint.activeSignalMessage && (
+            <p className="text-xs sm:text-sm text-[#6B2F3B] leading-relaxed bg-white/80 border border-[#E9CFD6] rounded-xl px-4 py-3">
+              {fingerprint.activeSignalMessage}
+            </p>
+          )}
+
+          {fingerprint.cues.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {fingerprint.cues.map((cue) => (
+                <div
+                  key={cue.key}
+                  className={`p-3 rounded-xl border text-xs ${
+                    cue.matchedNow
+                      ? 'bg-white border-[#B85D6E]/55 text-[#6B2F3B]'
+                      : 'bg-[#FAF6F1]/75 border-[#EFE7DD] text-[#2B2420]'
+                  }`}
+                >
+                  <p className="font-semibold flex items-center justify-between gap-1">
+                    <span className="truncate">{cue.label}</span>
+                    {cue.matchedNow && (
+                      <span className="text-[10px] font-medium text-[#B85D6E] shrink-0">
+                        Active
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-[11px] text-[#6B5F56] font-mono-nums mt-1">
+                    {cue.cycleHits}/{cue.cyclesAnalyzed} cycles · ~{cue.medianLeadDays}d before
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Unlocked Open-When Time Capsules */}
       {unlockedCapsules.length > 0 && (
         <section className="bg-[#F9EBEF]/75 border border-[#E9CFD6] rounded-2xl p-5 sm:p-6 space-y-3">
@@ -857,6 +978,19 @@ export function TodayView({
           </div>
         </div>
       </section>
+
+      {/* Consent-Scoped Live Support Battery & Flare-Up Playbook */}
+      <SupportProtocolCard
+        spaceId={spaceId}
+        user={user}
+        herName={herName}
+        partnerName={partnerName}
+        todayKey={todayKey}
+        memories={memories}
+        onNotifyPartnerSos={() =>
+          onSendCareSignal('cramps', 'Flare-Up SOS active — please check my Flare-Up Playbook 🫂')
+        }
+      />
 
       {/* One-Tap Today Check-In (Hydration, Flow, Pain, Mood, Energy) */}
       <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-5">
@@ -1223,6 +1357,87 @@ export function TodayView({
             Open Memory Vault
           </button>
         </div>
+      </section>
+
+      {/* After-Storm Debrief: Builds Partner's "What Always Works For Her" Playbook */}
+      <section className="bg-white border border-[#E8DFD5] rounded-2xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-[#4E6E5B]">
+              After-storm reflection · {whatWorksPlaybook.totalReviews} saved{' '}
+              {whatWorksPlaybook.totalReviews === 1 ? 'review' : 'reviews'}
+            </p>
+            <h2 className="font-display text-xl text-[#2B2420] mt-0.5">
+              What actually helped most recently?
+            </h2>
+            <p className="text-xs text-[#6B5F56] mt-0.5">
+              Every reflection trains {partnerName}’s “What Always Works For {herName}” playbook so tough days get softer each month.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setDebriefOpen((v) => !v);
+              setDebriefSavedMsg('');
+            }}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#EAF1EC] border border-[#C9D9CF] text-xs font-medium text-[#2F4A3A] hover:bg-[#DCE9DF] min-h-[40px] self-start sm:self-auto whitespace-nowrap"
+          >
+            <span>{debriefOpen ? 'Close reflection' : 'Log what helped'}</span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${debriefOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
+
+        {debriefSavedMsg && (
+          <p className="text-xs text-[#2F4A3A] bg-[#EAF1EC] border border-[#C9D9CF] rounded-xl px-4 py-2.5">
+            {debriefSavedMsg}
+          </p>
+        )}
+
+        {debriefOpen && (
+          <form onSubmit={(e) => void handleSaveDebrief(e)} className="space-y-3 pt-2 border-t border-[#EFE7DD]">
+            <p className="text-xs font-medium text-[#2B2420]">Tap everything that genuinely eased your day</p>
+            <div className="flex flex-wrap gap-2">
+              {AFTER_STORM_HELP_OPTIONS.map((opt) => {
+                const active = debriefTags.includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => handleToggleDebriefTag(opt)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors min-h-[38px] ${
+                      active
+                        ? 'bg-[#4E6E5B] border-[#4E6E5B] text-white'
+                        : 'bg-[#FAF6F1]/70 border-[#E8DFD5] text-[#2B2420] hover:bg-[#EAF1EC]'
+                    }`}
+                  >
+                    {active && <Check className="w-3 h-3 shrink-0" />}
+                    <span>{opt}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <input
+                type="text"
+                maxLength={240}
+                value={debriefNote}
+                onChange={(e) => setDebriefNote(e.target.value)}
+                placeholder={`One sweet tip for ${partnerName} next month (optional)...`}
+                className="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-[#DCD2C7] text-xs bg-[#FAF6F1]/60 focus:bg-white focus:border-[#4E6E5B] focus:outline-none min-h-[40px]"
+              />
+              <button
+                type="submit"
+                disabled={debriefSaving || (debriefTags.length === 0 && !debriefNote.trim())}
+                className="px-4 py-2 rounded-xl bg-[#4E6E5B] text-white text-xs font-medium hover:bg-[#3E5A49] disabled:opacity-45 min-h-[40px] whitespace-nowrap shrink-0"
+              >
+                {debriefSaving ? 'Saving...' : 'Save reflection ♡'}
+              </button>
+            </div>
+          </form>
+        )}
       </section>
 
       {/* Personal Smart Discoveries & 7-Day Energy Forecast */}

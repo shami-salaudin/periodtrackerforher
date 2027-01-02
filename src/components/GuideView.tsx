@@ -58,10 +58,13 @@ const MANUAL_SECTIONS: GuideSection[] = [
   },
   {
     id: 'care-autopilot',
-    title: '05. Care signals, Heartbeat, Love Menu & Partner Care',
-    summary: 'Tailored screens for both partners so affection, comfort, and daily care feel effortless.',
+    title: '05. Care signals, Support Battery, Flare Playbook & Partner Care',
+    summary: 'Tailored screens for both partners so boundaries, bandwidth, affection, and comfort feel effortless.',
     bullets: [
-      'Dedicated Partner Care View: Opens with a direct connect bar (Message, Video, Voice, Love pulse, Hold-to-Send Heartbeat), her cycle snapshot & 7-day comfort forecast, priority urgent alerts, redeemed Love Menu care promises to fulfill, and an automatic Period Care-Kit Prep checklist 5 days before her period.',
+      'Live Support Battery & Quiet Boundaries: Pick Full, Steady, Low · Soft, or Flare SOS right on Today, toggle how you want to be supported ("Just listen — no fixing", "Handle meals quietly", "Solo rest space"), and set a one-line "Please skip today" boundary without exposing any raw clinical notes.',
+      'Custom 3-Step Flare-Up SOS Playbook: Write 3 exact comfort steps once. When you switch to Flare SOS, your playbook pins automatically to the top of your partner’s screen with a 1-tap SOS alert.',
+      'After-Storm Reflection & "What Always Works" Playbook: Log what actually helped after tough cramps or PMS days to train a ranked "What Always Works For Her" card on Partner Care.',
+      'Dedicated Partner Care View: Opens with a direct connect bar (Message, Video, Voice, Love pulse, Hold-to-Send Heartbeat), her live Support Battery & Flare Playbook, privacy-safe early rhythm heads-up, 7-day comfort forecast, redeemed Love Menu care promises, and an automatic Period Care-Kit Prep checklist 5 days before her period.',
       'Partner Love Studio & Date Spinner: Record a calming voice note that plays inside her Relief Mode, drop custom notes into her Daily Love Jar or seal Open-When Period Day-1 letters, or spin phase-matched date ideas and suggest them straight to Chat.',
       'Her Today Experience: Includes 1-tap "Order From Me" coupons (back rub, sweet treat, listen, walk, movie), Hold-to-Send Heartbeat (press 1.2s for a gentle vibration + tone), a Daily "Why I Love You Today" Love Jar with Save-to-Vault, unlocked Open-When letters, and matched home remedies when pain or symptoms are logged.',
     ],
@@ -100,9 +103,10 @@ const MANUAL_SECTIONS: GuideSection[] = [
   },
   {
     id: 'analytics',
-    title: '09. Understanding analytics, BBT coverline & Smart Discoveries',
+    title: '09. Personal Cycle Fingerprint, BBT coverline & Smart Discoveries',
     summary: 'All stats are computed locally from your entries — never guessed or sent to outside AI services.',
     bullets: [
+      'Personal Pre-Period Fingerprint: Learns your unique 1-to-4-day pre-period warning cues (specific symptoms, mood shifts, cravings, short sleep, early pain, or BBT dips) and alerts you (plus gives your partner a privacy-safe warmth heads-up) when those cues appear.',
       'BBT 3-over-6 Thermal Shift Coverline: Automatically plots your coverline, confirmed ovulation shift day, and observed luteal phase length when at least 9 BBT readings span a cycle.',
       'Personal Smart Discoveries: Surfaces actionable takeaways (like how 7h+ sleep or hydration correlates with lower cramps/bloating) plus 7-day energy & medication adherence streaks.',
       'Cycle Chart, Symptom-to-Phase Matrix & Lifestyle Correlations: Transparent sample sizes (n=) comparing low vs. high habit days and remedy effectiveness rankings.',
@@ -156,6 +160,9 @@ const GLOSSARY_TERMS = [
   { term: 'Hold-to-Send Heartbeat', def: 'Press and hold for ~1.2 seconds to send a gentle double-pulse vibration and heartbeat tone to your partner.' },
   { term: 'Love Jar & Care Coupons', def: 'Daily "Why I Love You Today" notes you can save to Vault, paired with 1-tap Order-From-Me care coupons.' },
   { term: 'Open-When Time Capsule', def: 'A private text or voice letter locked until Period Day 1, Cramps 5+, PMS days, Anytime, or a future calendar date.' },
+  { term: 'Personal Cycle Fingerprint', def: 'Learns your recurring symptoms, mood shifts, cravings, short sleep, or BBT dips 1–4 days before past periods to spot your personal early-warning cues.' },
+  { term: 'Support Battery & Flare Playbook', def: 'A privacy-safe capacity dial (Full, Steady, Low · Soft, Flare SOS), clear daily boundaries, and a customizable 3-step SOS plan synced straight to Partner Care.' },
+  { term: 'After-Storm Debrief', def: 'A quick reflection after cramps or PMS days recording what actually helped, training a ranked "What Always Works For Her" playbook.' },
   { term: 'BBT 3-over-6 Coverline', def: 'Fertility awareness benchmark confirming ovulation when 3 consecutive waking temperatures rise above the prior 6 baseline days.' },
   { term: 'TURN Relay', def: 'An optional network helper for video/voice calls so connections stay smooth even across strict mobile carrier or office firewalls.' },
   { term: 'Cycle variation (± std dev)', def: 'Measures how many days your cycle length typically swings month to month. Under ±3.5 days is considered very regular.' },
