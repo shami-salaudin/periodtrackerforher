@@ -343,10 +343,19 @@ export function PartnerCareView({
             <h1 className="font-display text-3xl sm:text-4xl text-[#2B2420] leading-tight mt-1">
               Hello, {myName}
             </h1>
-            <p className="text-xs text-[#964555] mt-1 inline-flex items-center gap-1.5 font-display italic">
-              <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E]" />
-              Partner Care Companion · <span className="font-tamil not-italic">அன்புடன்</span>
-            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1">
+              <p className="text-xs text-[#964555] inline-flex items-center gap-1.5 font-display italic">
+                <Heart className="w-3 h-3 fill-[#B85D6E] text-[#B85D6E]" />
+                Partner Care Companion · <span className="font-tamil not-italic">அன்புடன்</span>
+              </p>
+              <button
+                type="button"
+                onClick={onSwitchToHerView}
+                className="text-xs font-medium text-[#4E6E5B] hover:text-[#2F4A3A] underline underline-offset-4 whitespace-nowrap"
+              >
+                Preview {partnerName}&apos;s Today view →
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
